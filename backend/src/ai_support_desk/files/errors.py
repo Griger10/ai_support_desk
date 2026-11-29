@@ -48,3 +48,27 @@ class EncryptedDocumentError(DocumentExtractionError):
 
 class DocumentLimitError(DocumentExtractionError):
     pass
+
+
+class TableExtractionError(RuntimeError):
+    pass
+
+
+class UnsupportedTableFormatError(TableExtractionError):
+    pass
+
+
+class TableReadError(TableExtractionError):
+    pass
+
+
+class EmptyTableError(TableExtractionError):
+    pass
+
+
+class TableLimitError(TableExtractionError):
+    pass
+
+
+class TableSheetError(TableExtractionError):
+    pass
