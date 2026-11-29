@@ -1,0 +1,50 @@
+class FileValidationError(RuntimeError):
+    pass
+
+
+class FilePathError(FileValidationError):
+    pass
+
+
+class FileTypeError(FileValidationError):
+    pass
+
+
+class FileSizeError(FileValidationError):
+    pass
+
+
+class FileContentError(FileValidationError):
+    pass
+
+
+class FileArchiveError(FileValidationError):
+    pass
+
+
+class TemporaryFileStorageError(RuntimeError):
+    pass
+
+
+class DocumentExtractionError(RuntimeError):
+    pass
+
+
+class UnsupportedDocumentFormatError(DocumentExtractionError):
+    pass
+
+
+class DocumentReadError(DocumentExtractionError):
+    pass
+
+
+class EmptyDocumentError(DocumentExtractionError):
+    pass
+
+
+class EncryptedDocumentError(DocumentExtractionError):
+    pass
+
+
+class DocumentLimitError(DocumentExtractionError):
+    pass
