@@ -96,3 +96,19 @@ class IncompleteDocumentAnalysisError(DocumentContentAnalyzerError):
 
 class InvalidDocumentAnalysisError(DocumentContentAnalyzerError):
     pass
+
+
+class DocumentAIServiceError(RuntimeError):
+    pass
+
+
+class DocumentAIInputError(DocumentAIServiceError):
+    pass
+
+
+class DocumentAIPreparationError(DocumentAIServiceError):
+    pass
+
+
+class DocumentAIModelError(DocumentAIServiceError):
+    pass

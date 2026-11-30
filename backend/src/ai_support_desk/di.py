@@ -1,7 +1,19 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 from ai_support_desk.chat import ChatService
 from ai_support_desk.conversation import ConversationSummaryService
+from ai_support_desk.files.document_ai_context import DocumentContextPreparer, TableContextPreparer
+from ai_support_desk.files.document_ai_service import DocumentAIService
+from ai_support_desk.files.document_content_analyzer import DocumentContentAnalyzer
+from ai_support_desk.files.documents.default_document_extractor import (
+    build_default_document_extractor,
+)
+from ai_support_desk.files.tables.default_table_extractor import build_default_table_extractor
+from ai_support_desk.files.tables.table_analysis import TableAnalyzer
+from ai_support_desk.files.tables.table_extraction import TableExtractionPolicy
+from ai_support_desk.files.temporary_storage import TemporaryFileStorage
+from ai_support_desk.files.validation import FileValidationPolicy, FileValidator
 from ai_support_desk.history.service import TokenCounter, SlidingWindowHistory
 from ai_support_desk.llm import LLMClient
 from ai_support_desk.shared import Settings
@@ -58,4 +70,36 @@ def build_application(settings: Settings) -> ApplicationContainer:
         request_analyzer=request_analyzer,
         llm_client=llm_client,
         tool_executor=tool_executor,
+    )
+
+
+def build_document_ai_service(
+    llm_client: LLMClient,
+    allowed_root: Path,
+) -> DocumentAIService:
+    file_policy = FileValidationPolicy(
+        allowed_root=allowed_root,
+        max_size_bytes=10 * 1_024 * 1_024,  # 10MiB
+    )
+    validator = FileValidator(file_policy)
+    storage = TemporaryFileStorage(max_size_bytes=file_policy.max_size_bytes)
+
+    document_extractor = build_default_document_extractor()
+
+    table_policy = TableExtractionPolicy(
+        max_rows=5_000,
+        max_columns=100,
+    )
+    table_extractor = build_default_table_extractor(table_policy)
+    table_analyzer = TableAnalyzer()
+
+    return DocumentAIService(
+        file_policy=file_policy,
+        validator=validator,
+        storage=storage,
+        document_extractor=document_extractor,
+        table_extractor=table_extractor,
+        document_context_preparer=DocumentContextPreparer(),
+        table_context_preparer=TableContextPreparer(table_analyzer),
+        content_analyzer=DocumentContentAnalyzer(llm_client),
     )
