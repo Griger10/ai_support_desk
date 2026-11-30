@@ -80,3 +80,19 @@ class DocumentAIContextError(RuntimeError):
 
 class DocumentContextTooLargeError(DocumentAIContextError):
     pass
+
+
+class DocumentContentAnalyzerError(RuntimeError):
+    pass
+
+
+class DocumentAnalysisRefusalError(DocumentContentAnalyzerError):
+    pass
+
+
+class IncompleteDocumentAnalysisError(DocumentContentAnalyzerError):
+    pass
+
+
+class InvalidDocumentAnalysisError(DocumentContentAnalyzerError):
+    pass
