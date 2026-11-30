@@ -1,6 +1,6 @@
 import re
 
-from ai_support_desk.files.document_extraction import (
+from ai_support_desk.files.documents.document_extraction import (
     ExtractedDocument,
     normalize_extracted_text,
     DocumentPart,

@@ -7,7 +7,7 @@ from docx.opc.exceptions import PackageNotFoundError
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
-from ai_support_desk.files.document_extraction import (
+from ai_support_desk.files.documents.document_extraction import (
     ExtractedDocument,
     build_extracted_document,
     DocumentPart,

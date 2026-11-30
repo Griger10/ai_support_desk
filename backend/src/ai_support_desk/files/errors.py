@@ -72,3 +72,11 @@ class TableLimitError(TableExtractionError):
 
 class TableSheetError(TableExtractionError):
     pass
+
+
+class DocumentAIContextError(RuntimeError):
+    pass
+
+
+class DocumentContextTooLargeError(DocumentAIContextError):
+    pass

@@ -4,7 +4,7 @@ from typing import Any
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from ai_support_desk.files.document_extraction import (
+from ai_support_desk.files.documents.document_extraction import (
     build_extracted_document,
     normalize_extracted_text,
     DocumentPart,

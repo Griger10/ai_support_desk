@@ -7,7 +7,7 @@ from ai_support_desk.files.errors import (
     TableSheetError,
     TableReadError,
 )
-from ai_support_desk.files.table_extraction import (
+from ai_support_desk.files.tables.table_extraction import (
     TableExtractionPolicy,
     ExtractedTable,
     build_extracted_table,

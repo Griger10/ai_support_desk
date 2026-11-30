@@ -3,7 +3,7 @@ from typing import Literal
 
 import pandas as pd  # type: ignore[import-untyped]
 
-from ai_support_desk.files.table_extraction import ExtractedTable
+from ai_support_desk.files.tables.table_extraction import ExtractedTable
 
 AggregationOperation = Literal[
     "count",
