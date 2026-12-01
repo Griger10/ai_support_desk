@@ -1,14 +1,17 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from ai_support_desk.files.document_ai_context import (
+from ai_support_desk.files.documents.document_ai_context import (
     TableAnalysisPlan,
     DocumentContextPreparer,
     TableContextPreparer,
     PreparedFileContext,
 )
-from ai_support_desk.files.document_chunking import DocumentChunkPreparer, PreparedDocumentBatch
-from ai_support_desk.files.document_content_analyzer import (
+from ai_support_desk.files.documents.document_chunking import (
+    DocumentChunkPreparer,
+    PreparedDocumentBatch,
+)
+from ai_support_desk.files.documents.document_content_analyzer import (
     DocumentContentAnalyzer,
     DocumentAIResult,
 )
@@ -26,7 +29,7 @@ from ai_support_desk.files.errors import (
     DocumentContentAnalyzerError,
     DocumentContextTooLargeError,
 )
-from ai_support_desk.files.large_document_analyzer import LargeDocumentAnalyzer
+from ai_support_desk.files.documents.large_document_analyzer import LargeDocumentAnalyzer
 from ai_support_desk.files.tables.table_analysis import TableAnalysisError
 from ai_support_desk.files.tables.table_extraction import TableExtractor
 from ai_support_desk.files.temporary_storage import TemporaryFileStorage

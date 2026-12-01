@@ -3,14 +3,20 @@ from pathlib import Path
 
 from ai_support_desk.chat import ChatService
 from ai_support_desk.conversation import ConversationSummaryService
-from ai_support_desk.files.document_ai_context import DocumentContextPreparer, TableContextPreparer
-from ai_support_desk.files.document_ai_service import DocumentAIService
-from ai_support_desk.files.document_chunking import DocumentChunkPreparer, DocumentChunkingPolicy
-from ai_support_desk.files.document_content_analyzer import DocumentContentAnalyzer
+from ai_support_desk.files.documents.document_ai_context import (
+    DocumentContextPreparer,
+    TableContextPreparer,
+)
+from ai_support_desk.files.documents.document_ai_service import DocumentAIService
+from ai_support_desk.files.documents.document_chunking import (
+    DocumentChunkPreparer,
+    DocumentChunkingPolicy,
+)
+from ai_support_desk.files.documents.document_content_analyzer import DocumentContentAnalyzer
 from ai_support_desk.files.documents.default_document_extractor import (
     build_default_document_extractor,
 )
-from ai_support_desk.files.large_document_analyzer import (
+from ai_support_desk.files.documents.large_document_analyzer import (
     LargeDocumentAnalyzer,
     LargeDocumentAnalysisPolicy,
 )

@@ -2,9 +2,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from time import perf_counter
 
-from ai_support_desk.files.document_ai_context import PreparedFileContext
-from ai_support_desk.files.document_chunking import PreparedDocumentBatch
-from ai_support_desk.files.document_content_analyzer import (
+from ai_support_desk.files.documents.document_ai_context import PreparedFileContext
+from ai_support_desk.files.documents.document_chunking import PreparedDocumentBatch
+from ai_support_desk.files.documents.document_content_analyzer import (
     DocumentContentAnalyzer,
     DocumentAIResult,
 )

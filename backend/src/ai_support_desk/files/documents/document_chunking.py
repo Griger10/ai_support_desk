@@ -1,6 +1,6 @@
 from dataclasses import dataclass, replace
 
-from ai_support_desk.files.document_ai_context import PreparedFileContext
+from ai_support_desk.files.documents.document_ai_context import PreparedFileContext
 from ai_support_desk.files.documents.document_extraction import ExtractedDocument, DocumentPart
 from ai_support_desk.files.errors import (
     DocumentSelectionError,

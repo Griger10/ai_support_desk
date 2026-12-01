@@ -3,7 +3,7 @@ from time import perf_counter
 
 from pydantic import ValidationError
 
-from ai_support_desk.files.document_ai_context import PreparedFileContext
+from ai_support_desk.files.documents.document_ai_context import PreparedFileContext
 from ai_support_desk.files.errors import (
     DocumentContentAnalyzerError,
     DocumentAnalysisRefusalError,
