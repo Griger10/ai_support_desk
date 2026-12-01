@@ -5,6 +5,7 @@ from typing import Any, Literal
 import openai
 from openai import OpenAI
 from openai.types.chat import ChatCompletion, ChatCompletionMessageFunctionToolCall
+from openai.types.responses import Response
 
 from ai_support_desk.llm import (
     LLMStreamEvent,
@@ -28,6 +29,7 @@ from ai_support_desk.shared import Settings
 type Message = dict[str, Any]
 type JsonSchema = dict[str, Any]
 type ToolDefinition = dict[str, Any]
+type VisionContentPart = dict[str, Any]
 
 
 class LLMClient:
@@ -270,3 +272,92 @@ class LLMClient:
                 request_id=request_id,
             )
         return LLMProviderError("SDK сообщил о неизвестной ошибке провайдера.")
+
+    def generate_vision_structured(
+        self,
+        instructions: str,
+        content: list[VisionContentPart],
+        schema_name: str,
+        schema: JsonSchema,
+    ) -> LLMResult:
+        try:
+            return self._generate_vision_structured_once(
+                instructions=instructions,
+                content=content,
+                schema_name=schema_name,
+                schema=schema,
+            )
+        except openai.APIError as error:
+            raise self._convert_error(error) from error
+
+    def _generate_vision_structured_once(
+        self,
+        instructions: str,
+        content: list[VisionContentPart],
+        schema_name: str,
+        schema: JsonSchema,
+    ) -> LLMResult:
+        response = self._client.responses.create(  # type: ignore[call-overload]
+            model=self._settings.model,
+            instructions=instructions,
+            input=[
+                {
+                    "role": "user",
+                    "content": content,
+                }
+            ],
+            temperature=self._settings.temperature,
+            max_output_tokens=self._settings.max_output_tokens,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": schema_name,
+                    "strict": True,
+                    "schema": schema,
+                }
+            },
+            store=False,
+        )
+        return self._responses_to_result(response)
+
+    @staticmethod
+    def _responses_to_result(response: Response) -> LLMResult:
+        refusal: str | None = None
+
+        for item in response.output:
+            if item.type != "message":
+                continue
+
+            for part in item.content:
+                if part.type == "refusal":
+                    refusal = part.refusal
+                    break
+
+            if refusal is not None:
+                break
+
+        if response.status == "completed":
+            finish_reason: str | None = "stop"
+        elif response.status == "incomplete":
+            reason = (
+                response.incomplete_details.reason
+                if response.incomplete_details is not None
+                else None
+            )
+            finish_reason = "length" if reason == "max_output_tokens" else reason
+        else:
+            finish_reason = response.status
+
+        usage = response.usage
+
+        return LLMResult(
+            text=response.output_text or None,
+            refusal=refusal,
+            tool_calls=(),
+            model=str(response.model),
+            finish_reason=finish_reason,
+            prompt_tokens=(usage.input_tokens if usage is not None else None),
+            completion_tokens=(usage.output_tokens if usage is not None else None),
+            total_tokens=(usage.total_tokens if usage is not None else None),
+            response_id=response.id,
+        )
