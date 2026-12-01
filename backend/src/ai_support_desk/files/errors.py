@@ -124,3 +124,15 @@ class DocumentSelectionError(DocumentChunkingError):
 
 class TooManyDocumentChunksError(DocumentChunkingError):
     pass
+
+
+class ImagePreparationError(RuntimeError):
+    pass
+
+
+class UnsupportedImageFormatError(ImagePreparationError):
+    pass
+
+
+class ImageQualityError(ImagePreparationError):
+    pass
