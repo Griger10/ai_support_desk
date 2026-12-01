@@ -28,8 +28,15 @@ from ai_support_desk.files.errors import (
     DocumentAIModelError,
     DocumentContentAnalyzerError,
     DocumentContextTooLargeError,
+    ImagePreparationError,
 )
 from ai_support_desk.files.documents.large_document_analyzer import LargeDocumentAnalyzer
+from ai_support_desk.files.images.image_content_analyzer import ImageContentAnalyzer
+from ai_support_desk.files.images.preparation import (
+    ImageInputPreparer,
+    PreparedImageBatch,
+    IMAGE_KINDS,
+)
 from ai_support_desk.files.tables.table_analysis import TableAnalysisError
 from ai_support_desk.files.tables.table_extraction import TableExtractor
 from ai_support_desk.files.temporary_storage import TemporaryFileStorage
@@ -58,6 +65,7 @@ class DocumentAIRequest:
     sheet_name: str | None = None
     table_plan: TableAnalysisPlan | None = None
     document_references: tuple[str, ...] | None = None
+    additional_image_paths: tuple[Path, ...] = ()
 
 
 class DocumentAIService:
@@ -73,6 +81,8 @@ class DocumentAIService:
         content_analyzer: DocumentContentAnalyzer,
         document_chunk_preparer: DocumentChunkPreparer,
         large_document_analyzer: LargeDocumentAnalyzer,
+        image_preparer: ImageInputPreparer,
+        image_analyzer: ImageContentAnalyzer,
     ) -> None:
         self._file_policy = file_policy
         self._validator = validator
@@ -84,6 +94,8 @@ class DocumentAIService:
         self._content_analyzer = content_analyzer
         self._document_chunk_preparer = document_chunk_preparer
         self._large_document_analyzer = large_document_analyzer
+        self._image_preparer = image_preparer
+        self._image_analyzer = image_analyzer
 
     def analyze(
         self,
@@ -107,10 +119,17 @@ class DocumentAIService:
             TableExtractionError,
             TableAnalysisError,
             DocumentAIContextError,
+            ImagePreparationError,
         ) as error:
             raise DocumentAIPreparationError(str(error)) from error
 
         try:
+            if isinstance(context, PreparedImageBatch):
+                return self._image_analyzer.analyze(
+                    question,
+                    context,
+                )
+
             if isinstance(context, PreparedDocumentBatch):
                 return self._large_document_analyzer.analyze(
                     question,
@@ -125,24 +144,22 @@ class DocumentAIService:
     def _prepare_from_file(
         self,
         request: DocumentAIRequest,
-    ) -> PreparedFileContext | PreparedDocumentBatch:
+    ) -> PreparedFileContext | PreparedDocumentBatch | PreparedImageBatch:
         validated = self._validator.validate(request.source_path)
 
-        with self._storage.stage(validated) as temporary_path:
-            staged_policy = replace(
-                self._file_policy,
-                allowed_root=temporary_path.parent,
-            )
-            staged_validator = FileValidator(staged_policy)
-            staged_file = staged_validator.validate(
-                temporary_path,
-                declared_media_type=validated.media_type,
-            )
-            staged_file = replace(
-                staged_file,
-                original_name=validated.original_name,
+        if validated.kind in IMAGE_KINDS:
+            return self._prepare_images(validated, request)
+
+        if request.additional_image_paths:
+            raise DocumentAIInputError(
+                "Дополнительные изображения можно передать только вместе с основным изображением."
             )
 
+        with self._storage.stage(validated) as temporary_path:
+            staged_file = self._validate_staged_file(
+                validated,
+                temporary_path,
+            )
             return self._prepare_context(staged_file, request)
 
     def _prepare_context(
@@ -183,3 +200,61 @@ class DocumentAIService:
             )
 
         raise DocumentAIPreparationError(f"AI-анализ формата {file.kind} пока не поддерживается.")
+
+    def _validate_staged_file(
+        self,
+        original: ValidatedFile,
+        temporary_path: Path,
+    ) -> ValidatedFile:
+        staged_policy = replace(
+            self._file_policy,
+            allowed_root=temporary_path.parent,
+        )
+        staged_validator = FileValidator(staged_policy)
+        staged_file = staged_validator.validate(
+            temporary_path,
+            declared_media_type=original.media_type,
+        )
+        return replace(
+            staged_file,
+            original_name=original.original_name,
+        )
+
+    def _prepare_images(
+        self,
+        first_file: ValidatedFile,
+        request: DocumentAIRequest,
+    ) -> PreparedImageBatch:
+        if request.sheet_name is not None:
+            raise DocumentAIInputError("Для изображения нельзя выбирать лист.")
+        if request.table_plan is not None:
+            raise DocumentAIInputError("Для изображения не нужен табличный план.")
+        if request.document_references is not None:
+            raise DocumentAIInputError("Для изображения нельзя выбирать части документа.")
+
+        validated_files = [first_file]
+
+        for path in request.additional_image_paths:
+            additional = self._validator.validate(path)
+            if additional.kind not in IMAGE_KINDS:
+                raise DocumentAIInputError(
+                    "Все дополнительные файлы должны быть изображениями PNG или JPEG."
+                )
+            validated_files.append(additional)
+
+        prepared_images = []
+
+        for index, validated in enumerate(validated_files, start=1):
+            with self._storage.stage(validated) as temporary_path:
+                staged_file = self._validate_staged_file(
+                    validated,
+                    temporary_path,
+                )
+                prepared_images.append(
+                    self._image_preparer.prepare(
+                        staged_file,
+                        reference=f"image:{index}",
+                    )
+                )
+
+        return self._image_preparer.build_batch(tuple(prepared_images))

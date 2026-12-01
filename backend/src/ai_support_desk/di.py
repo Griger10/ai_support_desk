@@ -7,7 +7,7 @@ from ai_support_desk.files.documents.document_ai_context import (
     DocumentContextPreparer,
     TableContextPreparer,
 )
-from ai_support_desk.files.documents.document_ai_service import DocumentAIService
+from ai_support_desk.files.document_ai_service import DocumentAIService
 from ai_support_desk.files.documents.document_chunking import (
     DocumentChunkPreparer,
     DocumentChunkingPolicy,
@@ -20,6 +20,8 @@ from ai_support_desk.files.documents.large_document_analyzer import (
     LargeDocumentAnalyzer,
     LargeDocumentAnalysisPolicy,
 )
+from ai_support_desk.files.images.image_content_analyzer import ImageContentAnalyzer
+from ai_support_desk.files.images.preparation import ImageInputPreparer, ImagePreparationPolicy
 from ai_support_desk.files.tables.default_table_extractor import build_default_table_extractor
 from ai_support_desk.files.tables.table_analysis import TableAnalyzer
 from ai_support_desk.files.tables.table_extraction import TableExtractionPolicy
@@ -117,6 +119,15 @@ def build_document_ai_service(
         ),
     )
 
+    image_preparer = ImageInputPreparer(
+        ImagePreparationPolicy(
+            max_images=4,
+            max_pixels=25_000_000,
+            max_side=2_048,
+        )
+    )
+    image_analyzer = ImageContentAnalyzer(llm_client)
+
     return DocumentAIService(
         file_policy=file_policy,
         validator=validator,
@@ -128,4 +139,6 @@ def build_document_ai_service(
         content_analyzer=DocumentContentAnalyzer(llm_client),
         document_chunk_preparer=document_chunk_preparer,
         large_document_analyzer=large_document_analyzer,
+        image_preparer=image_preparer,
+        image_analyzer=image_analyzer,
     )
