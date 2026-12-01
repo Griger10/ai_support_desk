@@ -112,3 +112,15 @@ class DocumentAIPreparationError(DocumentAIServiceError):
 
 class DocumentAIModelError(DocumentAIServiceError):
     pass
+
+
+class DocumentChunkingError(DocumentAIContextError):
+    pass
+
+
+class DocumentSelectionError(DocumentChunkingError):
+    pass
+
+
+class TooManyDocumentChunksError(DocumentChunkingError):
+    pass
