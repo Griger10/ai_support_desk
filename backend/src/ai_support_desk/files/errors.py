@@ -136,3 +136,19 @@ class UnsupportedImageFormatError(ImagePreparationError):
 
 class ImageQualityError(ImagePreparationError):
     pass
+
+
+class ImageContentAnalyzerError(RuntimeError):
+    pass
+
+
+class ImageAnalysisRefusalError(ImageContentAnalyzerError):
+    pass
+
+
+class IncompleteImageAnalysisError(ImageContentAnalyzerError):
+    pass
+
+
+class InvalidImageAnalysisError(ImageContentAnalyzerError):
+    pass
