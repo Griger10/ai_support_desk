@@ -12,12 +12,12 @@ from ai_support_desk.files.errors import (
 )
 from ai_support_desk.files.validation import FileKind
 from ai_support_desk.llm import LLMClient, Message, LLMResult
+from ai_support_desk.llm.client import JsonSchema
 from ai_support_desk.llm.errors import LLMClientError
 from ai_support_desk.models.document_analysis import DocumentAnalysis
 from ai_support_desk.prompts.document_analysis import DOCUMENT_ANALYSIS_PROMPT
 
 DOCUMENT_ANALYSIS_SCHEMA_NAME = "document_analysis"
-DOCUMENT_ANALYSIS_SCHEMA = DocumentAnalysis.model_json_schema()
 DEVELOPER_INSTRUCTION = DOCUMENT_ANALYSIS_PROMPT.render()
 
 
@@ -35,6 +35,7 @@ class DocumentAIResult:
     completion_tokens: int | None
     total_tokens: int | None
     response_id: str
+    model_calls: int = 1
 
 
 class DocumentContentAnalyzer:
@@ -57,7 +58,7 @@ class DocumentContentAnalyzer:
             llm_result = self._llm_client.generate_structured(
                 messages=messages,
                 schema_name=DOCUMENT_ANALYSIS_SCHEMA_NAME,
-                schema=DOCUMENT_ANALYSIS_SCHEMA,
+                schema=self._build_schema(context.references),
             )
         except LLMClientError as error:
             raise DocumentContentAnalyzerError(
@@ -83,6 +84,16 @@ class DocumentContentAnalyzer:
             total_tokens=llm_result.total_tokens,
             response_id=llm_result.response_id,
         )
+
+    @staticmethod
+    def _build_schema(
+        available_references: tuple[str, ...],
+    ) -> JsonSchema:
+        schema = DocumentAnalysis.model_json_schema()
+        fact_schema = schema["$defs"]["DocumentFact"]
+        reference_schema = fact_schema["properties"]["reference"]
+        reference_schema["enum"] = list(available_references)
+        return schema
 
     @staticmethod
     def _build_messages(

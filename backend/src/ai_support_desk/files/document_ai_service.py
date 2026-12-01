@@ -7,6 +7,7 @@ from ai_support_desk.files.document_ai_context import (
     TableContextPreparer,
     PreparedFileContext,
 )
+from ai_support_desk.files.document_chunking import DocumentChunkPreparer, PreparedDocumentBatch
 from ai_support_desk.files.document_content_analyzer import (
     DocumentContentAnalyzer,
     DocumentAIResult,
@@ -23,7 +24,9 @@ from ai_support_desk.files.errors import (
     DocumentAIPreparationError,
     DocumentAIModelError,
     DocumentContentAnalyzerError,
+    DocumentContextTooLargeError,
 )
+from ai_support_desk.files.large_document_analyzer import LargeDocumentAnalyzer
 from ai_support_desk.files.tables.table_analysis import TableAnalysisError
 from ai_support_desk.files.tables.table_extraction import TableExtractor
 from ai_support_desk.files.temporary_storage import TemporaryFileStorage
@@ -51,6 +54,7 @@ class DocumentAIRequest:
     question: str
     sheet_name: str | None = None
     table_plan: TableAnalysisPlan | None = None
+    document_references: tuple[str, ...] | None = None
 
 
 class DocumentAIService:
@@ -64,6 +68,8 @@ class DocumentAIService:
         document_context_preparer: DocumentContextPreparer,
         table_context_preparer: TableContextPreparer,
         content_analyzer: DocumentContentAnalyzer,
+        document_chunk_preparer: DocumentChunkPreparer,
+        large_document_analyzer: LargeDocumentAnalyzer,
     ) -> None:
         self._file_policy = file_policy
         self._validator = validator
@@ -73,6 +79,8 @@ class DocumentAIService:
         self._document_context_preparer = document_context_preparer
         self._table_context_preparer = table_context_preparer
         self._content_analyzer = content_analyzer
+        self._document_chunk_preparer = document_chunk_preparer
+        self._large_document_analyzer = large_document_analyzer
 
     def analyze(
         self,
@@ -100,17 +108,21 @@ class DocumentAIService:
             raise DocumentAIPreparationError(str(error)) from error
 
         try:
-            return self._content_analyzer.analyze(
-                question,
-                context,
-            )
+            if isinstance(context, PreparedDocumentBatch):
+                return self._large_document_analyzer.analyze(
+                    question,
+                    context,
+                )
+            return self._content_analyzer.analyze(question, context)
+        except DocumentAIContextError as error:
+            raise DocumentAIPreparationError(str(error)) from error
         except DocumentContentAnalyzerError as error:
             raise DocumentAIModelError(str(error)) from error
 
     def _prepare_from_file(
         self,
         request: DocumentAIRequest,
-    ) -> PreparedFileContext:
+    ) -> PreparedFileContext | PreparedDocumentBatch:
         validated = self._validator.validate(request.source_path)
 
         with self._storage.stage(validated) as temporary_path:
@@ -134,7 +146,7 @@ class DocumentAIService:
         self,
         file: ValidatedFile,
         request: DocumentAIRequest,
-    ) -> PreparedFileContext:
+    ) -> PreparedFileContext | PreparedDocumentBatch:
         if file.kind in DOCUMENT_KINDS:
             if request.sheet_name is not None:
                 raise DocumentAIInputError("Для документа нельзя выбирать лист.")
@@ -142,9 +154,19 @@ class DocumentAIService:
                 raise DocumentAIInputError("Для документа не нужен табличный план.")
 
             document = self._document_extractor.extract(file)
-            return self._document_context_preparer.prepare(document)
+            document = self._document_chunk_preparer.select(
+                document,
+                request.document_references,
+            )
+
+            try:
+                return self._document_context_preparer.prepare(document)
+            except DocumentContextTooLargeError:
+                return self._document_chunk_preparer.prepare(document)
 
         if file.kind in TABLE_KINDS:
+            if request.document_references is not None:
+                raise DocumentAIInputError("Для таблицы нельзя выбирать части документа.")
             if request.table_plan is None:
                 raise DocumentAIInputError("Для таблицы нужен TableAnalysisPlan.")
 

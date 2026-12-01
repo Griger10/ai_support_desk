@@ -5,9 +5,14 @@ from ai_support_desk.chat import ChatService
 from ai_support_desk.conversation import ConversationSummaryService
 from ai_support_desk.files.document_ai_context import DocumentContextPreparer, TableContextPreparer
 from ai_support_desk.files.document_ai_service import DocumentAIService
+from ai_support_desk.files.document_chunking import DocumentChunkPreparer, DocumentChunkingPolicy
 from ai_support_desk.files.document_content_analyzer import DocumentContentAnalyzer
 from ai_support_desk.files.documents.default_document_extractor import (
     build_default_document_extractor,
+)
+from ai_support_desk.files.large_document_analyzer import (
+    LargeDocumentAnalyzer,
+    LargeDocumentAnalysisPolicy,
 )
 from ai_support_desk.files.tables.default_table_extractor import build_default_table_extractor
 from ai_support_desk.files.tables.table_analysis import TableAnalyzer
@@ -92,6 +97,19 @@ def build_document_ai_service(
     )
     table_extractor = build_default_table_extractor(table_policy)
     table_analyzer = TableAnalyzer()
+    content_analyzer = DocumentContentAnalyzer(llm_client)
+    document_chunk_preparer = DocumentChunkPreparer(
+        DocumentChunkingPolicy(
+            max_chunk_characters=12_000,
+            max_chunks=8,
+        )
+    )
+    large_document_analyzer = LargeDocumentAnalyzer(
+        content_analyzer=content_analyzer,
+        policy=LargeDocumentAnalysisPolicy(
+            max_reduce_characters=32_000,
+        ),
+    )
 
     return DocumentAIService(
         file_policy=file_policy,
@@ -102,4 +120,6 @@ def build_document_ai_service(
         document_context_preparer=DocumentContextPreparer(),
         table_context_preparer=TableContextPreparer(table_analyzer),
         content_analyzer=DocumentContentAnalyzer(llm_client),
+        document_chunk_preparer=document_chunk_preparer,
+        large_document_analyzer=large_document_analyzer,
     )
