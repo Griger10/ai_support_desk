@@ -346,6 +346,39 @@ class ChatService:
                 session,
             )
 
+    def clear_session(self, session_id: str) -> None:
+        session_key = self._normalize_session_id(session_id)
+        session = self._require_session(session_key)
+
+        with session.lock:
+            confirmation_id = session.pending_confirmation_id
+            session.pending_confirmation_id = None
+            session.messages.clear()
+            session.summary = None
+
+        if confirmation_id is not None:
+            with contextlib.suppress(ToolLoopError):
+                self._tool_loop.cancel(confirmation_id)
+
+    def delete_session(self, session_id: str) -> None:
+        session_key = self._normalize_session_id(session_id)
+
+        with self._sessions_lock:
+            session = self._sessions.pop(session_key, None)
+
+        if session is None:
+            raise ChatSessionNotFoundError("Чат-сессия не найдена.")
+
+        with session.lock:
+            confirmation_id = session.pending_confirmation_id
+            session.pending_confirmation_id = None
+            session.messages.clear()
+            session.summary = None
+
+        if confirmation_id is not None:
+            with contextlib.suppress(ToolLoopError):
+                self._tool_loop.cancel(confirmation_id)
+
     @classmethod
     def _build_session_snapshot(
         cls,
