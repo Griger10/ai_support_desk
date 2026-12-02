@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from ai_support_desk.api.errors import register_error_handlers
 from ai_support_desk.api.lifespan import lifespan
 from ai_support_desk.api.middlewares import add_request_id
-from ai_support_desk.api.routers import health_router, support_request_router
+from ai_support_desk.api.routers import health_router, support_request_router, chat_router
 
 
 def create_api() -> FastAPI:
@@ -16,6 +16,7 @@ def create_api() -> FastAPI:
     register_error_handlers(application)
     application.include_router(health_router)
     application.include_router(support_request_router)
+    application.include_router(chat_router)
     return application
 
 
