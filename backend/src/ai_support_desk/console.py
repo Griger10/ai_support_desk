@@ -1,4 +1,3 @@
-from uuid import uuid4
 
 from ai_support_desk.chat import (
     ChatService,
@@ -71,7 +70,7 @@ def run_console(
     print(f"Окружение: {app_env}")
     print(f"Настроенная модель: {configured_model}")
 
-    session_id = uuid4().hex
+    session_id = chat_service.create_session()
     print(f"Session ID: {session_id}")
     print(
         "Команды: /new — новый диалог, "
@@ -89,8 +88,8 @@ def run_console(
             return
 
         if command == "/new":
-            chat_service.reset_session(session_id)
-            session_id = uuid4().hex
+            chat_service.delete_session(session_id)
+            session_id = chat_service.create_session()
             print(f"Новый Session ID: {session_id}")
             continue
 
