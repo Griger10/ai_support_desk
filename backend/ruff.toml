@@ -24,6 +24,7 @@ ignore = [
     "ARG001",
     "RUF001",
     "T201",
+    "RUF003",
 ]
 
 fixable = ["ALL"]
