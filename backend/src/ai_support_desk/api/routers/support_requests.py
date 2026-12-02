@@ -11,10 +11,10 @@ from ai_support_desk.api.schemas.support_requests import (
 from ai_support_desk.api.schemas.token_usage import TokenUsageResponse
 from ai_support_desk.di import ApplicationContainer
 
-router = APIRouter(tags=["support requests"])
+support_request_router = APIRouter(tags=["support requests"])
 
 
-@router.post("/support-requests/analyze")
+@support_request_router.post("/support-requests/analyze")
 def analyze_support_request(
     payload: SupportRequestAnalyzeRequest,
     container: Annotated[

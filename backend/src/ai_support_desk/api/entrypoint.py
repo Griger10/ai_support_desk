@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from ai_support_desk.api.lifespan import lifespan
-from ai_support_desk.api.routers import health_router
+from ai_support_desk.api.routers import health_router, support_request_router
 
 
 def create_api() -> FastAPI:
@@ -11,6 +11,7 @@ def create_api() -> FastAPI:
         lifespan=lifespan,
     )
     application.include_router(health_router)
+    application.include_router(support_request_router)
     return application
 
 
