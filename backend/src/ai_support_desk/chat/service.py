@@ -2,6 +2,8 @@ import json
 from collections.abc import Generator
 from threading import Lock
 from time import perf_counter
+from typing import Literal
+from uuid import uuid4
 
 from ai_support_desk.chat import (
     ChatReply,
@@ -12,6 +14,8 @@ from ai_support_desk.chat import (
     ChatStreamEvent,
     ToolActionReply,
 )
+from ai_support_desk.chat.dto import ChatSessionSnapshot, ChatHistoryMessage
+from ai_support_desk.chat.errors import ChatSessionNotFoundError
 from ai_support_desk.conversation import ConversationSummaryService, ConversationSummaryError
 from ai_support_desk.history import ChatHistoryError, SlidingWindowHistory
 from ai_support_desk.llm import Message
@@ -308,3 +312,84 @@ class ChatService:
             raise ChatServiceError("Модель вернула пустой ответ.")
 
         return cleaned_reply
+
+    def create_session(self) -> str:
+        session_id = uuid4().hex
+
+        with self._sessions_lock:
+            self._sessions[session_id] = ChatSession()
+
+        return session_id
+
+    def _require_session(
+        self,
+        session_id: str,
+    ) -> ChatSession:
+        with self._sessions_lock:
+            session = self._sessions.get(session_id)
+
+        if session is None:
+            raise ChatSessionNotFoundError("Чат-сессия не найдена.")
+
+        return session
+
+    def get_session(
+        self,
+        session_id: str,
+    ) -> ChatSessionSnapshot:
+        session_key = self._normalize_session_id(session_id)
+        session = self._require_session(session_key)
+
+        with session.lock:
+            return self._build_session_snapshot(
+                session_key,
+                session,
+            )
+
+    @classmethod
+    def _build_session_snapshot(
+        cls,
+        session_id: str,
+        session: ChatSession,
+    ) -> ChatSessionSnapshot:
+        messages: list[ChatHistoryMessage] = []
+
+        for message in session.messages:
+            role = message["role"]
+            content = message.get("content")
+
+            if role not in {"user", "assistant"}:
+                continue
+            if not isinstance(content, str):
+                continue
+
+            messages.append(
+                ChatHistoryMessage(
+                    role=role,
+                    content=cls._to_public_content(
+                        role,
+                        content,
+                    ),
+                )
+            )
+
+        return ChatSessionSnapshot(
+            session_id=session_id,
+            messages=tuple(messages),
+            history_messages=len(messages),
+            has_summary=session.summary is not None,
+            pending_confirmation=(session.pending_confirmation_id is not None),
+        )
+
+    @staticmethod
+    def _to_public_content(
+        role: Literal["user", "assistant"],
+        content: str,
+    ) -> str:
+        prefix = "<customer_message>\n"
+        suffix = "\n</customer_message>"
+
+        if role == "user" and content.startswith(prefix) and content.endswith(suffix):
+            return content[len(prefix) : -len(suffix)]
+
+        return content

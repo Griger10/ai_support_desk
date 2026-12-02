@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from threading import Lock
+from typing import Literal
 
 from ai_support_desk.llm import Message
 from ai_support_desk.tools import ToolAuditRecord
@@ -34,6 +35,21 @@ class ChatSession:
     summary: str | None = None
     pending_confirmation_id: str | None = None
     lock: Lock = field(default_factory=Lock)
+
+
+@dataclass(frozen=True, slots=True)
+class ChatHistoryMessage:
+    role: Literal["user", "assistant"]
+    content: str
+
+
+@dataclass(frozen=True, slots=True)
+class ChatSessionSnapshot:
+    session_id: str
+    messages: tuple[ChatHistoryMessage, ...]
+    history_messages: int
+    has_summary: bool
+    pending_confirmation: bool
 
 
 @dataclass(frozen=True, slots=True)
