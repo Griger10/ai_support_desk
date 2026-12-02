@@ -29,6 +29,7 @@ from ai_support_desk.files.errors import (
     DocumentContentAnalyzerError,
     DocumentContextTooLargeError,
     ImagePreparationError,
+    ImageContentAnalyzerError,
 )
 from ai_support_desk.files.documents.large_document_analyzer import LargeDocumentAnalyzer
 from ai_support_desk.files.images.image_content_analyzer import ImageContentAnalyzer
@@ -66,6 +67,7 @@ class DocumentAIRequest:
     table_plan: TableAnalysisPlan | None = None
     document_references: tuple[str, ...] | None = None
     additional_image_paths: tuple[Path, ...] = ()
+    require_human_review: bool = False
 
 
 class DocumentAIService:
@@ -125,21 +127,32 @@ class DocumentAIService:
 
         try:
             if isinstance(context, PreparedImageBatch):
-                return self._image_analyzer.analyze(
+                result = self._image_analyzer.analyze(
                     question,
                     context,
                 )
-
-            if isinstance(context, PreparedDocumentBatch):
-                return self._large_document_analyzer.analyze(
+            elif isinstance(context, PreparedDocumentBatch):
+                result = self._large_document_analyzer.analyze(
                     question,
                     context,
                 )
-            return self._content_analyzer.analyze(question, context)
+            else:
+                result = self._content_analyzer.analyze(
+                    question,
+                    context,
+                )
         except DocumentAIContextError as error:
             raise DocumentAIPreparationError(str(error)) from error
-        except DocumentContentAnalyzerError as error:
+        except (
+            DocumentContentAnalyzerError,
+            ImageContentAnalyzerError,
+        ) as error:
             raise DocumentAIModelError(str(error)) from error
+
+        return self._apply_review_policy(
+            result,
+            required=request.require_human_review,
+        )
 
     def _prepare_from_file(
         self,
@@ -258,3 +271,27 @@ class DocumentAIService:
                 )
 
         return self._image_preparer.build_batch(tuple(prepared_images))
+
+    @staticmethod
+    def _apply_review_policy(
+        result: DocumentAIResult,
+        required: bool,
+    ) -> DocumentAIResult:
+        if not required or result.analysis.requires_human_review:
+            return result
+
+        analysis = result.analysis.model_copy(update={"requires_human_review": True})
+        warnings = tuple(
+            dict.fromkeys(
+                (
+                    *result.warnings,
+                    "Проверка человеком обязательна по правилу сценария.",
+                )
+            )
+        )
+
+        return replace(
+            result,
+            analysis=analysis,
+            warnings=warnings,
+        )
