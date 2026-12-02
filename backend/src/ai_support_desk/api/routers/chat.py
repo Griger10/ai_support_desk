@@ -4,10 +4,17 @@ from fastapi import APIRouter, Depends, status
 
 from ai_support_desk.api.di import get_container
 from ai_support_desk.api.errors import ApiError
-from ai_support_desk.api.schemas.chat import ChatReplyRequest, ChatReplyResponse
+from ai_support_desk.api.schemas.chat import (
+    ChatReplyRequest,
+    ChatReplyResponse,
+    ChatSessionCreatedResponse,
+    ChatSessionResponse,
+    ChatHistoryMessageResponse,
+)
 from ai_support_desk.api.schemas.errors import ErrorResponse
 from ai_support_desk.api.schemas.token_usage import TokenUsageResponse
 from ai_support_desk.chat import ChatServiceError
+from ai_support_desk.chat.errors import ChatSessionNotFoundError
 from ai_support_desk.di import ApplicationContainer
 
 chat_router = APIRouter(tags=["chat"])
@@ -63,4 +70,58 @@ def reply_to_chat(
         tool_names=list(result.tool_names),
         summary_updated=result.summary_updated,
         has_summary=result.has_summary,
+    )
+
+
+@chat_router.post(
+    "/chat/sessions",
+    status_code=status.HTTP_201_CREATED,
+)
+def create_chat_session(
+    container: Annotated[
+        ApplicationContainer,
+        Depends(get_container),
+    ],
+) -> ChatSessionCreatedResponse:
+    session_id = container.chat_service.create_session()
+    return ChatSessionCreatedResponse(session_id=session_id)
+
+
+@chat_router.get(
+    "/chat/sessions/{session_id}",
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ErrorResponse,
+            "description": "Чат-сессия не найдена.",
+        },
+    },
+)
+def get_chat_session(
+    session_id: str,
+    container: Annotated[
+        ApplicationContainer,
+        Depends(get_container),
+    ],
+) -> ChatSessionResponse:
+    try:
+        snapshot = container.chat_service.get_session(session_id)
+    except ChatSessionNotFoundError as error:
+        raise ApiError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="chat_session_not_found",
+            message="Чат-сессия не найдена.",
+        ) from error
+
+    return ChatSessionResponse(
+        session_id=snapshot.session_id,
+        messages=[
+            ChatHistoryMessageResponse(
+                role=message.role,
+                content=message.content,
+            )
+            for message in snapshot.messages
+        ],
+        history_messages=snapshot.history_messages,
+        has_summary=snapshot.has_summary,
+        pending_confirmation=snapshot.pending_confirmation,
     )
