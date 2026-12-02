@@ -15,7 +15,7 @@ from ai_support_desk.chat import (
     ToolActionReply,
 )
 from ai_support_desk.chat.dto import ChatSessionSnapshot, ChatHistoryMessage
-from ai_support_desk.chat.errors import ChatSessionNotFoundError
+from ai_support_desk.chat.errors import ChatSessionNotFoundError, ChatSessionConflictError
 from ai_support_desk.conversation import ConversationSummaryService, ConversationSummaryError
 from ai_support_desk.history import ChatHistoryError, SlidingWindowHistory
 from ai_support_desk.llm import Message
@@ -65,13 +65,12 @@ class ChatService:
         if not text:
             raise ChatServiceError("Сообщение не должно быть пустым.")
 
-        session = self._get_or_create_session(session_key)
+        session = self._require_session(session_key)
 
         with session.lock:
             if session.pending_confirmation_id is not None:
-                raise ChatServiceError(
-                    "Сначала подтвердите действие командой "
-                    "/confirm или отмените его командой /cancel."
+                raise ChatSessionConflictError(
+                    "Сначала подтвердите или отмените подготовленное действие."
                 )
             developer_message = self._build_developer_message()
             user_message = self._build_user_message(text)
@@ -163,6 +162,7 @@ class ChatService:
                 tool_names=loop_result.tool_names,
                 summary_updated=summary_updated,
                 has_summary=session.summary is not None,
+                requires_confirmation=loop_result.confirmation is not None,
             )
 
         yield ChatStreamCompleted(result=result)
@@ -202,7 +202,7 @@ class ChatService:
         session_id: str,
     ) -> ToolActionReply:
         session_key = self._normalize_session_id(session_id)
-        session = self._get_or_create_session(session_key)
+        session = self._require_session(session_key)
 
         with session.lock:
             confirmation_id = session.pending_confirmation_id
@@ -244,7 +244,7 @@ class ChatService:
         session_id: str,
     ) -> ToolActionReply:
         session_key = self._normalize_session_id(session_id)
-        session = self._get_or_create_session(session_key)
+        session = self._require_session(session_key)
 
         with session.lock:
             confirmation_id = session.pending_confirmation_id

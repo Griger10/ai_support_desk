@@ -21,6 +21,7 @@ class ChatReply:
     response_ids: tuple[str, ...]
     tool_calls_count: int
     tool_names: tuple[str, ...]
+    requires_confirmation: bool
     history_messages: int
     context_history_messages: int
     removed_history_messages: int

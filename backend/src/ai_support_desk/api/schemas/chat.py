@@ -10,8 +10,6 @@ class ChatReplyRequest(BaseModel):
         extra="forbid",
         str_strip_whitespace=True,
     )
-
-    session_id: str = Field(min_length=1, max_length=128)
     message: str = Field(min_length=1, max_length=10_000)
 
 
@@ -28,6 +26,7 @@ class ChatReplyResponse(BaseModel):
     tool_names: list[str]
     summary_updated: bool
     has_summary: bool
+    requires_confirmation: bool
 
 
 class ChatSessionCreatedResponse(BaseModel):
@@ -45,3 +44,10 @@ class ChatSessionResponse(BaseModel):
     history_messages: int = Field(ge=0)
     has_summary: bool
     pending_confirmation: bool
+
+
+class ToolActionResponse(BaseModel):
+    text: str
+    tool_name: str
+    status: str
+    error_code: str | None

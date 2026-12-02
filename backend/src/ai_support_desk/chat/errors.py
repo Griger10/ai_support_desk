@@ -4,3 +4,7 @@ class ChatServiceError(RuntimeError):
 
 class ChatSessionNotFoundError(ChatServiceError):
     pass
+
+
+class ChatSessionConflictError(ChatServiceError):
+    pass

@@ -1,4 +1,3 @@
-
 from ai_support_desk.chat import (
     ChatService,
     ChatReply,
