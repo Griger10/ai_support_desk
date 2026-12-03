@@ -51,3 +51,7 @@ class ToolActionResponse(BaseModel):
     tool_name: str
     status: str
     error_code: str | None
+
+
+class ChatStreamDeltaResponse(BaseModel):
+    text: str
