@@ -156,24 +156,48 @@ class LLMClient:
         except openai.APIError as error:
             raise self._convert_error(error) from error
 
-    def stream(self, messages: list[Message]) -> Generator[LLMStreamEvent]:
+    def stream(
+        self,
+        messages: list[Message],
+        tools: list[ToolDefinition] | None = None,
+        tool_choice: Literal["auto", "none"] = "auto",
+    ) -> Generator[LLMStreamEvent]:
         try:
-            yield from self._stream_once(messages)
+            yield from self._stream_once(
+                messages=messages,
+                tools=tools,
+                tool_choice=tool_choice,
+            )
         except openai.APIError as error:
             raise self._convert_error(error) from error
 
     def _stream_once(
         self,
         messages: list[Message],
+        tools: list[ToolDefinition] | None,
+        tool_choice: Literal["auto", "none"],
     ) -> Generator[LLMStreamEvent]:
-        stream = self._client.chat.completions.create(  # type: ignore[call-overload]
-            model=self._settings.model,
-            messages=messages,
-            temperature=self._settings.temperature,
-            max_completion_tokens=self._settings.max_output_tokens,
-            stream=True,
-            stream_options={"include_usage": True},
-        )
+        if tools is None:
+            stream = self._client.chat.completions.create(  # type: ignore[call-overload]
+                model=self._settings.model,
+                messages=messages,
+                temperature=self._settings.temperature,
+                max_completion_tokens=self._settings.max_output_tokens,
+                stream=True,
+                stream_options={"include_usage": True},
+            )
+        else:
+            stream = self._client.chat.completions.create(  # type: ignore[call-overload]
+                model=self._settings.model,
+                messages=messages,
+                temperature=self._settings.temperature,
+                max_completion_tokens=self._settings.max_output_tokens,
+                tools=tools,
+                tool_choice=tool_choice,
+                parallel_tool_calls=False,
+                stream=True,
+                stream_options={"include_usage": True},
+            )
 
         started_at = monotonic()
         model: str | None = None
@@ -182,11 +206,13 @@ class LLMClient:
         prompt_tokens: int | None = None
         completion_tokens: int | None = None
         total_tokens: int | None = None
+        refusal_parts: list[str] = []
+        tool_call_parts: dict[int, dict[str, str]] = {}
 
         try:
             for chunk in stream:
                 if monotonic() - started_at > self._settings.stream_timeout_seconds:
-                    raise LLMTimeoutError("Поток не завершился за отведенное время.")
+                    raise LLMTimeoutError("Поток не завершился за отведённое время.")
 
                 model = chunk.model
                 response_id = chunk.id
@@ -206,11 +232,42 @@ class LLMClient:
                 text = choice.delta.content
                 if text:
                     yield LLMTextDelta(text=text)
+
+                if choice.delta.refusal:
+                    refusal_parts.append(choice.delta.refusal)
+
+                for tool_call in choice.delta.tool_calls or []:
+                    parts = tool_call_parts.setdefault(
+                        tool_call.index,
+                        {"id": "", "name": "", "arguments": ""},
+                    )
+
+                    if tool_call.id:
+                        parts["id"] += tool_call.id
+
+                    if tool_call.function is not None:
+                        if tool_call.function.name:
+                            parts["name"] += tool_call.function.name
+                        if tool_call.function.arguments:
+                            parts["arguments"] += tool_call.function.arguments
         finally:
             stream.close()
 
         if model is None or response_id is None:
             raise LLMProviderError("Провайдер завершил поток без метаданных.")
+
+        tool_calls: list[ToolCall] = []
+        for _, parts in sorted(tool_call_parts.items()):
+            if not parts["id"] or not parts["name"]:
+                raise LLMProviderError("Провайдер вернул незавершённый вызов инструмента.")
+
+            tool_calls.append(
+                ToolCall(
+                    id=parts["id"],
+                    name=parts["name"],
+                    arguments=parts["arguments"],
+                )
+            )
 
         yield LLMStreamCompleted(
             model=model,
@@ -219,6 +276,8 @@ class LLMClient:
             completion_tokens=completion_tokens,
             total_tokens=total_tokens,
             response_id=response_id,
+            refusal="".join(refusal_parts) or None,
+            tool_calls=tuple(tool_calls),
         )
 
     def close(self) -> None:

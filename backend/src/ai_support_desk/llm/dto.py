@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from ai_support_desk.tools import ToolLoopResult
+
 
 @dataclass(frozen=True, slots=True)
 class LLMResult:
@@ -27,6 +29,8 @@ class LLMStreamCompleted:
     completion_tokens: int | None
     total_tokens: int | None
     response_id: str
+    refusal: str | None = None
+    tool_calls: tuple[ToolCall, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,5 +39,17 @@ class ToolCall:
     name: str
     arguments: str
 
+
+@dataclass(frozen=True, slots=True)
+class ToolLoopTextDelta:
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class ToolLoopStreamCompleted:
+    result: ToolLoopResult
+
+
+type ToolLoopStreamEvent = ToolLoopTextDelta | ToolLoopStreamCompleted
 
 type LLMStreamEvent = LLMTextDelta | LLMStreamCompleted

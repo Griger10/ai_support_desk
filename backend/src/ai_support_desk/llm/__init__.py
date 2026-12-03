@@ -4,6 +4,9 @@ from ai_support_desk.llm.dto import (
     LLMStreamEvent,
     LLMResult,
     ToolCall,
+    ToolLoopTextDelta,
+    ToolLoopStreamCompleted,
+    ToolLoopStreamEvent,
 )
 
 from ai_support_desk.llm.client import LLMClient, Message
@@ -16,4 +19,7 @@ __all__ = [
     "LLMTextDelta",
     "Message",
     "ToolCall",
+    "ToolLoopStreamCompleted",
+    "ToolLoopStreamEvent",
+    "ToolLoopTextDelta",
 ]

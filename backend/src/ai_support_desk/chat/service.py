@@ -18,7 +18,7 @@ from ai_support_desk.chat.dto import ChatSessionSnapshot, ChatHistoryMessage
 from ai_support_desk.chat.errors import ChatSessionNotFoundError, ChatSessionConflictError
 from ai_support_desk.conversation import ConversationSummaryService, ConversationSummaryError
 from ai_support_desk.history import ChatHistoryError, SlidingWindowHistory
-from ai_support_desk.llm import Message
+from ai_support_desk.llm import Message, ToolLoopStreamCompleted, ToolLoopTextDelta
 from ai_support_desk.prompts.support_chat import SUPPORT_CHAT_PROMPT
 from ai_support_desk.prompts.template import PromptTemplate
 from ai_support_desk.tools import BoundedToolLoop
@@ -118,17 +118,25 @@ class ChatService:
                     ) from error
 
             try:
-                loop_result = self._tool_loop.run(prepared.messages)
+                loop_completed: ToolLoopStreamCompleted | None = None
+
+                for event in self._tool_loop.stream(prepared.messages):
+                    if isinstance(event, ToolLoopTextDelta):
+                        yield ChatTextDelta(text=event.text)
+                    else:
+                        loop_completed = event
             except ToolLoopError as error:
                 raise ChatServiceError(f"Не удалось получить ответ: {error}") from error
 
+            if loop_completed is None:
+                raise ChatServiceError("Поток завершился без итогового результата.")
+
+            loop_result = loop_completed.result
             elapsed_seconds = perf_counter() - started_at
             reply_text = self._validate_reply(loop_result.text)
 
             if loop_result.confirmation is not None:
                 session.pending_confirmation_id = loop_result.confirmation.confirmation_id
-
-            yield ChatTextDelta(text=reply_text)
             assistant_message: Message = {
                 "role": "assistant",
                 "content": reply_text,
