@@ -8,18 +8,44 @@ from ai_support_desk.llm.dto import (
     ToolLoopStreamCompleted,
     ToolLoopStreamEvent,
 )
-
-from ai_support_desk.llm.client import LLMClient, Message
+from ai_support_desk.llm.errors import (
+    LLMAccessError,
+    LLMBalanceError,
+    LLMClientError,
+    LLMConnectionError,
+    LLMProviderError,
+    LLMRateLimitError,
+    LLMRequestError,
+    LLMTimeoutError,
+)
+from ai_support_desk.llm.client import (
+    JsonSchema,
+    LLMClient,
+    Message,
+    ToolDefinition,
+    VisionContentPart,
+)
 
 __all__ = [
+    "JsonSchema",
+    "LLMAccessError",
+    "LLMBalanceError",
     "LLMClient",
+    "LLMClientError",
+    "LLMConnectionError",
+    "LLMProviderError",
+    "LLMRateLimitError",
+    "LLMRequestError",
     "LLMResult",
     "LLMStreamCompleted",
     "LLMStreamEvent",
     "LLMTextDelta",
+    "LLMTimeoutError",
     "Message",
     "ToolCall",
+    "ToolDefinition",
     "ToolLoopStreamCompleted",
     "ToolLoopStreamEvent",
     "ToolLoopTextDelta",
+    "VisionContentPart",
 ]

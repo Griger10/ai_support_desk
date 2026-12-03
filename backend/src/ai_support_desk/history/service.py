@@ -1,7 +1,6 @@
 import tiktoken
 
-from ai_support_desk.history.dto import PreparedHistory
-from ai_support_desk.history.errors import ChatHistoryError
+from ai_support_desk.history import ChatHistoryError, PreparedHistory
 from ai_support_desk.llm import Message
 
 TOKENS_PER_MESSAGE = 3

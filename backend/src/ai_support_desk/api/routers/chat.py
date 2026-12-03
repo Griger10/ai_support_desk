@@ -19,8 +19,13 @@ from ai_support_desk.api.schemas.chat import (
 from ai_support_desk.api.schemas.errors import ErrorResponse, ErrorContentResponse
 from ai_support_desk.api.schemas.token_usage import TokenUsageResponse
 from ai_support_desk.api.sse import encode_sse
-from ai_support_desk.chat import ChatServiceError, ChatTextDelta, ChatStreamCompleted
-from ai_support_desk.chat.errors import ChatSessionNotFoundError, ChatSessionConflictError
+from ai_support_desk.chat import (
+    ChatServiceError,
+    ChatSessionConflictError,
+    ChatSessionNotFoundError,
+    ChatStreamCompleted,
+    ChatTextDelta,
+)
 from ai_support_desk.di import ApplicationContainer
 
 chat_router = APIRouter(tags=["chat"])

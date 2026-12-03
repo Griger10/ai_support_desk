@@ -1,12 +1,13 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from re import fullmatch
-from typing import Any
-from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 
-from ai_support_desk.llm import ToolCall
+if TYPE_CHECKING:
+    from ai_support_desk.llm import ToolCall
 
 
 class ToolAccess(StrEnum):

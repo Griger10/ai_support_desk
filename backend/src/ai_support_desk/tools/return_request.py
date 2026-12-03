@@ -4,8 +4,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 
-from ai_support_desk.tools import RegisteredTool, ToolAccess
-from ai_support_desk.tools.errors import ToolBusinessError
+from ai_support_desk.tools import RegisteredTool, ToolAccess, ToolBusinessError
 from ai_support_desk.tools.order_status import ORDER_DATA
 
 CREATE_RETURN_REQUEST_TOOL_NAME = "create_return_request"

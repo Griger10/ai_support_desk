@@ -9,25 +9,23 @@ from uuid import uuid4
 from pydantic import ValidationError, BaseModel
 
 from ai_support_desk.llm import ToolCall
-from ai_support_desk.tools import ToolNotRegisteredError
-from ai_support_desk.tools.dto import (
+from ai_support_desk.tools import (
+    RegisteredTool,
+    ToolAccess,
+    ToolArgumentsError,
+    ToolAuditRecord,
+    ToolBusinessError,
+    ToolConfirmationNotFoundError,
+    ToolConfirmationRequest,
+    ToolConfirmationRequiredError,
     ToolExecutionResult,
     ToolExecutionStatus,
-    ToolAuditRecord,
-    _PendingToolExecution,
-    ToolAccess,
-    ToolConfirmationRequest,
-    RegisteredTool,
-)
-from ai_support_desk.tools.errors import (
     ToolNotAllowedError,
-    ToolArgumentsError,
-    ToolBusinessError,
-    ToolTimeoutError,
+    ToolNotRegisteredError,
     ToolTechnicalError,
-    ToolConfirmationRequiredError,
-    ToolConfirmationNotFoundError,
+    ToolTimeoutError,
 )
+from ai_support_desk.tools.dto import _PendingToolExecution
 from ai_support_desk.tools.registry import ToolRegistry
 
 

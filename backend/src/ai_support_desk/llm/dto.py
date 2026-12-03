@@ -1,6 +1,8 @@
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from ai_support_desk.tools import ToolLoopResult
+if TYPE_CHECKING:
+    from ai_support_desk.tools import ToolLoopResult
 
 
 @dataclass(frozen=True, slots=True)

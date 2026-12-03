@@ -27,7 +27,7 @@ from ai_support_desk.files.tables.table_analysis import TableAnalyzer
 from ai_support_desk.files.tables.table_extraction import TableExtractionPolicy
 from ai_support_desk.files.temporary_storage import TemporaryFileStorage
 from ai_support_desk.files.validation import FileValidationPolicy, FileValidator
-from ai_support_desk.history.service import TokenCounter, SlidingWindowHistory
+from ai_support_desk.history import SlidingWindowHistory, TokenCounter
 from ai_support_desk.llm import LLMClient
 from ai_support_desk.shared import Settings
 from ai_support_desk.support_request_analyzer import SupportRequestAnalyzer

@@ -1,7 +1,6 @@
 import re
 
-from ai_support_desk.models import SupportRequestAnalysis
-from ai_support_desk.models.support_request import MissingField
+from ai_support_desk.models import MissingField, SupportRequestAnalysis
 
 
 class SupportRequestSemanticError(ValueError):

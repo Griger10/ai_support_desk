@@ -2,32 +2,30 @@ from typing import Protocol, Literal
 from collections.abc import Generator
 
 from ai_support_desk.llm import (
-    Message,
+    LLMClientError,
     LLMResult,
-    ToolCall,
-    LLMStreamEvent,
-    ToolLoopStreamCompleted,
-    ToolLoopTextDelta,
-    LLMTextDelta,
     LLMStreamCompleted,
+    LLMStreamEvent,
+    LLMTextDelta,
+    Message,
+    ToolCall,
+    ToolDefinition,
+    ToolLoopStreamCompleted,
     ToolLoopStreamEvent,
+    ToolLoopTextDelta,
 )
-from ai_support_desk.llm.client import ToolDefinition
-from ai_support_desk.llm.errors import LLMClientError
 from ai_support_desk.tools import (
-    ToolLoopResult,
     ToolAuditRecord,
-    ToolConfirmationRequest,
-    ToolExecutionResult,
-)
-from ai_support_desk.tools.errors import (
-    ToolLoopError,
-    ToolLoopProtocolError,
-    ToolLoopLimitError,
-    ToolExecutionError,
-    ToolLoopExecutionError,
-    ToolConfirmationRequiredError,
     ToolConfirmationNotFoundError,
+    ToolConfirmationRequest,
+    ToolConfirmationRequiredError,
+    ToolExecutionError,
+    ToolExecutionResult,
+    ToolLoopError,
+    ToolLoopExecutionError,
+    ToolLoopLimitError,
+    ToolLoopProtocolError,
+    ToolLoopResult,
 )
 from ai_support_desk.tools.execution import ToolExecutor
 from ai_support_desk.tools.registry import ToolRegistry

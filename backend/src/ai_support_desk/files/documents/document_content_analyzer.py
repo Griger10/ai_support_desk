@@ -11,9 +11,7 @@ from ai_support_desk.files.errors import (
     InvalidDocumentAnalysisError,
 )
 from ai_support_desk.files.validation import FileKind
-from ai_support_desk.llm import LLMClient, Message, LLMResult
-from ai_support_desk.llm.client import JsonSchema
-from ai_support_desk.llm.errors import LLMClientError
+from ai_support_desk.llm import JsonSchema, LLMClient, LLMClientError, LLMResult, Message
 from ai_support_desk.models.document_analysis import DocumentAnalysis
 from ai_support_desk.prompts.document_analysis import DOCUMENT_ANALYSIS_PROMPT
 

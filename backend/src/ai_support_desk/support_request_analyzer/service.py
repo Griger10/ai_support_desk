@@ -2,8 +2,7 @@ from time import perf_counter
 
 from pydantic import ValidationError
 
-from ai_support_desk.llm import LLMClient, Message, LLMResult
-from ai_support_desk.llm.errors import LLMClientError
+from ai_support_desk.llm import LLMClient, LLMClientError, LLMResult, Message
 from ai_support_desk.models import (
     SupportRequestAnalysis,
     validate_support_request,
@@ -13,16 +12,14 @@ from ai_support_desk.models import (
 )
 from ai_support_desk.prompts.support_request_analysis import SUPPORT_REQUEST_ANALYSIS_PROMPT
 from ai_support_desk.support_request_analyzer import (
-    SupportRequestRefusalError,
     IncompleteSupportRequestError,
     InvalidSupportRequestError,
-    SupportRequestAnalyzerError,
-    SupportRequestResult,
-)
-from ai_support_desk.support_request_analyzer.dto import (
-    SupportRequestDecision,
-    ReviewReason,
     MIN_AUTOMATIC_CONFIDENCE,
+    ReviewReason,
+    SupportRequestAnalyzerError,
+    SupportRequestDecision,
+    SupportRequestRefusalError,
+    SupportRequestResult,
 )
 
 SUPPORT_REQUEST_SCHEMA_NAME = "support_request"

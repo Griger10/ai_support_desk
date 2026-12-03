@@ -1,6 +1,5 @@
 from ai_support_desk.conversation.errors import ConversationSummaryError
-from ai_support_desk.llm import Message, LLMClient
-from ai_support_desk.llm.errors import LLMClientError
+from ai_support_desk.llm import LLMClient, LLMClientError, Message
 from ai_support_desk.prompts.chat_history_summary import CHAT_HISTORY_SUMMARY_PROMPT
 
 SUMMARY_INSTRUCTION = CHAT_HISTORY_SUMMARY_PROMPT.render()

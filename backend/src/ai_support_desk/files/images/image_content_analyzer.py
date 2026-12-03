@@ -11,9 +11,13 @@ from ai_support_desk.files.errors import (
     InvalidImageAnalysisError,
 )
 from ai_support_desk.files.images.preparation import ImageDetail, PreparedImageBatch
-from ai_support_desk.llm import LLMClient, LLMResult
-from ai_support_desk.llm.client import VisionContentPart, JsonSchema
-from ai_support_desk.llm.errors import LLMClientError
+from ai_support_desk.llm import (
+    JsonSchema,
+    LLMClient,
+    LLMClientError,
+    LLMResult,
+    VisionContentPart,
+)
 from ai_support_desk.models.document_analysis import DocumentAnalysis
 from ai_support_desk.prompts.image_analysis import IMAGE_ANALYSIS_PROMPT
 

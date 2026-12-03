@@ -1,8 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 from ai_support_desk.api.schemas.token_usage import TokenUsageResponse
-from ai_support_desk.models import SupportCategory, Urgency
-from ai_support_desk.models.support_request import MissingField
+from ai_support_desk.models import MissingField, SupportCategory, Urgency
 
 
 class SupportRequestAnalyzeRequest(BaseModel):

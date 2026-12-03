@@ -6,23 +6,24 @@ from typing import Literal
 from uuid import uuid4
 
 from ai_support_desk.chat import (
+    ChatHistoryMessage,
     ChatReply,
     ChatServiceError,
     ChatSession,
+    ChatSessionConflictError,
+    ChatSessionNotFoundError,
+    ChatSessionSnapshot,
     ChatStreamCompleted,
     ChatTextDelta,
     ChatStreamEvent,
     ToolActionReply,
 )
-from ai_support_desk.chat.dto import ChatSessionSnapshot, ChatHistoryMessage
-from ai_support_desk.chat.errors import ChatSessionNotFoundError, ChatSessionConflictError
 from ai_support_desk.conversation import ConversationSummaryService, ConversationSummaryError
 from ai_support_desk.history import ChatHistoryError, SlidingWindowHistory
 from ai_support_desk.llm import Message, ToolLoopStreamCompleted, ToolLoopTextDelta
 from ai_support_desk.prompts.support_chat import SUPPORT_CHAT_PROMPT
 from ai_support_desk.prompts.template import PromptTemplate
-from ai_support_desk.tools import BoundedToolLoop
-from ai_support_desk.tools.errors import ToolLoopError
+from ai_support_desk.tools import BoundedToolLoop, ToolLoopError
 import contextlib
 
 
