@@ -116,7 +116,7 @@ def analyze_file(
                 for fact in result.analysis.key_facts
             ],
             limitations=result.analysis.limitations,
-            requires_human_review=(result.analysis.requires_human_review),
+            requires_human_review=result.analysis.requires_human_review,
         ),
         model=result.model,
         prompt_id=result.prompt_id,
