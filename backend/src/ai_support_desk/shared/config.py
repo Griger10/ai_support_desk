@@ -58,6 +58,12 @@ class Settings(BaseSettings):
         validation_alias="TOOL_MAX_STEPS",
     )
 
+    file_max_size_bytes: int = Field(
+        default=10 * 1_024 * 1_024,  # 10MiB
+        gt=0,
+        validation_alias="FILE_MAX_SIZE_BYTES",
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

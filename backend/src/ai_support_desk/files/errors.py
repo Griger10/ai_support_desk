@@ -152,3 +152,19 @@ class IncompleteImageAnalysisError(ImageContentAnalyzerError):
 
 class InvalidImageAnalysisError(ImageContentAnalyzerError):
     pass
+
+
+class UploadedFileStorageError(RuntimeError):
+    pass
+
+
+class UploadedFileNameError(UploadedFileStorageError):
+    pass
+
+
+class UploadedFileEmptyError(UploadedFileStorageError):
+    pass
+
+
+class UploadedFileSizeError(UploadedFileStorageError):
+    pass

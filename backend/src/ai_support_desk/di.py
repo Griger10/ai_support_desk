@@ -1,21 +1,22 @@
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ai_support_desk.chat import ChatService
 from ai_support_desk.conversation import ConversationSummaryService
+from ai_support_desk.files.document_ai_service import DocumentAIService
+from ai_support_desk.files.documents.default_document_extractor import (
+    build_default_document_extractor,
+)
 from ai_support_desk.files.documents.document_ai_context import (
     DocumentContextPreparer,
     TableContextPreparer,
 )
-from ai_support_desk.files.document_ai_service import DocumentAIService
 from ai_support_desk.files.documents.document_chunking import (
     DocumentChunkPreparer,
     DocumentChunkingPolicy,
 )
 from ai_support_desk.files.documents.document_content_analyzer import DocumentContentAnalyzer
-from ai_support_desk.files.documents.default_document_extractor import (
-    build_default_document_extractor,
-)
 from ai_support_desk.files.documents.large_document_analyzer import (
     LargeDocumentAnalyzer,
     LargeDocumentAnalysisPolicy,
@@ -26,6 +27,7 @@ from ai_support_desk.files.tables.default_table_extractor import build_default_t
 from ai_support_desk.files.tables.table_analysis import TableAnalyzer
 from ai_support_desk.files.tables.table_extraction import TableExtractionPolicy
 from ai_support_desk.files.temporary_storage import TemporaryFileStorage
+from ai_support_desk.files.upload_storage import UploadedFileStorage
 from ai_support_desk.files.validation import FileValidationPolicy, FileValidator
 from ai_support_desk.history import SlidingWindowHistory, TokenCounter
 from ai_support_desk.llm import LLMClient
@@ -41,18 +43,32 @@ class ApplicationContainer:
     settings: Settings
     chat_service: ChatService
     request_analyzer: SupportRequestAnalyzer
+    document_ai_service: DocumentAIService
+    upload_storage: UploadedFileStorage
     llm_client: LLMClient
     tool_executor: ToolExecutor
+    upload_runtime: TemporaryDirectory[str]
 
     def close(self) -> None:
         try:
             self.tool_executor.close()
         finally:
-            self.llm_client.close()
+            try:
+                self.llm_client.close()
+            finally:
+                self.upload_runtime.cleanup()
 
 
 def build_application(settings: Settings) -> ApplicationContainer:
     llm_client = LLMClient(settings)
+
+    upload_runtime = TemporaryDirectory(prefix="ai-support-api-")
+    upload_root = Path(upload_runtime.name)
+
+    upload_storage = UploadedFileStorage(
+        root=upload_root,
+        max_size_bytes=settings.file_max_size_bytes,
+    )
 
     tool_registry = build_default_tool_registry()
     tool_executor = ToolExecutor(tool_registry)
@@ -70,6 +86,12 @@ def build_application(settings: Settings) -> ApplicationContainer:
     )
     summary_service = ConversationSummaryService(llm_client)
 
+    document_service = build_document_ai_service(
+        llm_client=llm_client,
+        allowed_root=upload_root,
+        max_size_bytes=settings.file_max_size_bytes,
+    )
+
     chat_service = ChatService(
         tool_loop=tool_loop,
         history_policy=history_policy,
@@ -83,16 +105,20 @@ def build_application(settings: Settings) -> ApplicationContainer:
         request_analyzer=request_analyzer,
         llm_client=llm_client,
         tool_executor=tool_executor,
+        upload_storage=upload_storage,
+        upload_runtime=upload_runtime,
+        document_ai_service=document_service,
     )
 
 
 def build_document_ai_service(
     llm_client: LLMClient,
     allowed_root: Path,
+    max_size_bytes: int = 10 * 1_024 * 1_024,  # 10 MiB
 ) -> DocumentAIService:
     file_policy = FileValidationPolicy(
         allowed_root=allowed_root,
-        max_size_bytes=10 * 1_024 * 1_024,  # 10MiB
+        max_size_bytes=max_size_bytes,
     )
     validator = FileValidator(file_policy)
     storage = TemporaryFileStorage(max_size_bytes=file_policy.max_size_bytes)
