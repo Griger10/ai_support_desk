@@ -51,6 +51,8 @@ def test_analyze_support_request_returns_contract(
     assert body["analysis"]["order_id"] == "8041"
     assert body["analysis"]["category"] == "technical_issue"
     assert body["usage"]["total_tokens"] == 15
+    assert body["usage"]["estimated_cost"] == 0.00006
+    assert body["usage"]["cost_currency"] == "RUB"
     analyzer.analyze.assert_called_once_with("Заказ 8041 не включается.")
 
 
