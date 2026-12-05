@@ -36,3 +36,7 @@ class LLMConnectionError(LLMClientError):
 
 class LLMProviderError(LLMClientError):
     pass
+
+
+class LLMCapacityError(LLMClientError):
+    pass

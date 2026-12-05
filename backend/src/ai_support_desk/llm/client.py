@@ -22,6 +22,7 @@ from ai_support_desk.llm import (
     LLMTimeoutError,
     ToolCall,
 )
+from ai_support_desk.llm.limits import LLMConcurrencyLimiter
 from ai_support_desk.shared import Settings
 
 type Message = dict[str, Any]
@@ -38,6 +39,10 @@ class LLMClient:
             api_key=settings.llm_api_key.get_secret_value(),
             timeout=settings.request_timeout_seconds,
             max_retries=settings.max_retries,
+        )
+        self._limiter = LLMConcurrencyLimiter(
+            max_concurrent_requests=(settings.llm_max_concurrent_requests),
+            queue_timeout_seconds=settings.llm_queue_timeout_seconds,
         )
 
     def _generate_once(self, messages: list[Message]) -> LLMResult:
@@ -149,10 +154,11 @@ class LLMClient:
         return self._to_result(response)
 
     def generate(self, messages: list[Message]) -> LLMResult:
-        try:
-            return self._generate_once(messages)
-        except openai.APIError as error:
-            raise self._convert_error(error) from error
+        with self._limiter.slot():
+            try:
+                return self._generate_once(messages)
+            except openai.APIError as error:
+                raise self._convert_error(error) from error
 
     def stream(
         self,
@@ -160,14 +166,15 @@ class LLMClient:
         tools: list[ToolDefinition] | None = None,
         tool_choice: Literal["auto", "none"] = "auto",
     ) -> Generator[LLMStreamEvent]:
-        try:
-            yield from self._stream_once(
-                messages=messages,
-                tools=tools,
-                tool_choice=tool_choice,
-            )
-        except openai.APIError as error:
-            raise self._convert_error(error) from error
+        with self._limiter.slot():
+            try:
+                yield from self._stream_once(
+                    messages=messages,
+                    tools=tools,
+                    tool_choice=tool_choice,
+                )
+            except openai.APIError as error:
+                raise self._convert_error(error) from error
 
     def _stream_once(
         self,
