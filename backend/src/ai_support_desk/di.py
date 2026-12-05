@@ -31,6 +31,7 @@ from ai_support_desk.files.upload_storage import UploadedFileStorage
 from ai_support_desk.files.validation import FileValidationPolicy, FileValidator
 from ai_support_desk.history import SlidingWindowHistory, TokenCounter
 from ai_support_desk.llm import LLMClient
+from ai_support_desk.llm.cost import LLMCostEstimator
 from ai_support_desk.shared import Settings
 from ai_support_desk.support_request_analyzer import SupportRequestAnalyzer
 from ai_support_desk.tools import BoundedToolLoop
@@ -46,6 +47,7 @@ class ApplicationContainer:
     document_ai_service: DocumentAIService
     upload_storage: UploadedFileStorage
     llm_client: LLMClient
+    cost_estimator: LLMCostEstimator
     tool_executor: ToolExecutor
     upload_runtime: TemporaryDirectory[str]
 
@@ -61,6 +63,12 @@ class ApplicationContainer:
 
 def build_application(settings: Settings) -> ApplicationContainer:
     llm_client = LLMClient(settings)
+
+    cost_estimator = LLMCostEstimator(
+        input_price_per_million=(settings.llm_input_price_per_million),
+        output_price_per_million=(settings.llm_output_price_per_million),
+        currency=settings.llm_cost_currency,
+    )
 
     upload_runtime = TemporaryDirectory(prefix="ai-support-api-")
     upload_root = Path(upload_runtime.name)
@@ -108,6 +116,7 @@ def build_application(settings: Settings) -> ApplicationContainer:
         upload_storage=upload_storage,
         upload_runtime=upload_runtime,
         document_ai_service=document_service,
+        cost_estimator=cost_estimator,
     )
 
 

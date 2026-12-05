@@ -41,7 +41,7 @@ class LLMClient:
             max_retries=settings.max_retries,
         )
         self._limiter = LLMConcurrencyLimiter(
-            max_concurrent_requests=(settings.llm_max_concurrent_requests),
+            max_concurrent_requests=settings.llm_max_concurrent_requests,
             queue_timeout_seconds=settings.llm_queue_timeout_seconds,
         )
 

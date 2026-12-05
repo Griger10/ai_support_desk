@@ -1,9 +1,9 @@
-from typing import Annotated
 from collections.abc import AsyncGenerator
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, status, Response, Request
-from fastapi.responses import StreamingResponse
 from fastapi.concurrency import iterate_in_threadpool
+from fastapi.responses import StreamingResponse
 
 from ai_support_desk.api.di import get_container
 from ai_support_desk.api.errors import ApiError
@@ -17,7 +17,7 @@ from ai_support_desk.api.schemas.chat import (
     ChatStreamDeltaResponse,
 )
 from ai_support_desk.api.schemas.errors import ErrorResponse, ErrorContentResponse
-from ai_support_desk.api.schemas.token_usage import TokenUsageResponse
+from ai_support_desk.api.schemas.token_usage import build_token_usage_response
 from ai_support_desk.api.sse import encode_sse
 from ai_support_desk.chat import (
     ChatServiceError,
@@ -93,10 +93,11 @@ def reply_to_chat(
         prompt_id=result.prompt_id,
         prompt_version=result.prompt_version,
         elapsed_seconds=result.elapsed_seconds,
-        usage=TokenUsageResponse(
+        usage=build_token_usage_response(
             prompt_tokens=result.prompt_tokens,
             completion_tokens=result.completion_tokens,
             total_tokens=result.total_tokens,
+            cost_estimator=container.cost_estimator,
         ),
         tool_calls_count=result.tool_calls_count,
         tool_names=list(result.tool_names),
@@ -363,7 +364,7 @@ def stream_chat_reply(
         raise ApiError(
             status_code=status.HTTP_409_CONFLICT,
             code="chat_session_conflict",
-            message=("Сначала подтвердите или отмените подготовленное действие."),
+            message="Сначала подтвердите или отмените подготовленное действие.",
         )
 
     events = _stream_chat_events(
@@ -416,14 +417,15 @@ async def _stream_chat_events(
                         prompt_id=result.prompt_id,
                         prompt_version=result.prompt_version,
                         elapsed_seconds=result.elapsed_seconds,
-                        usage=TokenUsageResponse(
+                        usage=build_token_usage_response(
                             prompt_tokens=result.prompt_tokens,
-                            completion_tokens=(result.completion_tokens),
+                            completion_tokens=result.completion_tokens,
                             total_tokens=result.total_tokens,
+                            cost_estimator=container.cost_estimator,
                         ),
                         tool_calls_count=result.tool_calls_count,
                         tool_names=list(result.tool_names),
-                        requires_confirmation=(result.requires_confirmation),
+                        requires_confirmation=result.requires_confirmation,
                         summary_updated=result.summary_updated,
                         has_summary=result.has_summary,
                     ),

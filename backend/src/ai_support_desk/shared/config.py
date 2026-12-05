@@ -1,6 +1,7 @@
+from decimal import Decimal
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -76,9 +77,38 @@ class Settings(BaseSettings):
         validation_alias="LLM_QUEUE_TIMEOUT_SECONDS",
     )
 
+    llm_input_price_per_million: Decimal | None = Field(
+        default=None,
+        ge=0,
+        validation_alias="LLM_INPUT_PRICE_PER_MILLION",
+    )
+
+    llm_output_price_per_million: Decimal | None = Field(
+        default=None,
+        ge=0,
+        validation_alias="LLM_OUTPUT_PRICE_PER_MILLION",
+    )
+
+    llm_cost_currency: str = Field(
+        default="RUB",
+        min_length=3,
+        max_length=3,
+        validation_alias="LLM_COST_CURRENCY",
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         env_ignore_empty=True,
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def validate_llm_pricing(self) -> Settings:
+        input_price_is_set = self.llm_input_price_per_million is not None
+        output_price_is_set = self.llm_output_price_per_million is not None
+
+        if input_price_is_set != output_price_is_set:
+            raise ValueError("Нужно указать обе цены модели или не указывать ни одной.")
+
+        return self

@@ -10,7 +10,7 @@ from ai_support_desk.api.schemas.documents import (
     DocumentFactResponse,
 )
 from ai_support_desk.api.schemas.errors import ErrorResponse
-from ai_support_desk.api.schemas.token_usage import TokenUsageResponse
+from ai_support_desk.api.schemas.token_usage import build_token_usage_response
 from ai_support_desk.di import ApplicationContainer
 from ai_support_desk.files.document_ai_service import DocumentAIRequest
 from ai_support_desk.files.errors import (
@@ -123,10 +123,11 @@ def analyze_file(
         prompt_version=result.prompt_version,
         model_calls=result.model_calls,
         elapsed_seconds=result.elapsed_seconds,
-        usage=TokenUsageResponse(
+        usage=build_token_usage_response(
             prompt_tokens=result.prompt_tokens,
             completion_tokens=result.completion_tokens,
             total_tokens=result.total_tokens,
+            cost_estimator=container.cost_estimator,
         ),
         response_id=result.response_id,
     )

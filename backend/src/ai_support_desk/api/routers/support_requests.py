@@ -10,7 +10,7 @@ from ai_support_desk.api.schemas.support_requests import (
     SupportRequestAnalyzeResponse,
     SupportRequestAnalysisResponse,
 )
-from ai_support_desk.api.schemas.token_usage import TokenUsageResponse
+from ai_support_desk.api.schemas.token_usage import build_token_usage_response
 from ai_support_desk.di import ApplicationContainer
 from ai_support_desk.support_request_analyzer import SupportRequestAnalyzerError
 
@@ -61,10 +61,11 @@ def analyze_support_request(
         prompt_id=result.prompt_id,
         prompt_version=result.prompt_version,
         elapsed_seconds=result.elapsed_seconds,
-        usage=TokenUsageResponse(
+        usage=build_token_usage_response(
             prompt_tokens=result.prompt_tokens,
             completion_tokens=result.completion_tokens,
             total_tokens=result.total_tokens,
+            cost_estimator=container.cost_estimator,
         ),
         repair_attempts=result.repair_attempts,
     )
