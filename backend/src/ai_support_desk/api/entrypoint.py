@@ -8,6 +8,7 @@ from ai_support_desk.api.routers import (
     support_request_router,
     chat_router,
     documents_router,
+    metrics_router,
 )
 from ai_support_desk.observability.log import configure_application_logging
 
@@ -24,6 +25,7 @@ def create_api() -> FastAPI:
     application.include_router(support_request_router)
     application.include_router(chat_router)
     application.include_router(documents_router)
+    application.include_router(metrics_router)
     return application
 
 
