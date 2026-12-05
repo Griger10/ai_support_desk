@@ -1,6 +1,7 @@
 from time import monotonic
 from collections.abc import Generator
 from typing import Any, Literal
+from collections.abc import Callable
 
 import openai
 from openai import OpenAI
@@ -23,6 +24,7 @@ from ai_support_desk.llm import (
     ToolCall,
 )
 from ai_support_desk.llm.limits import LLMConcurrencyLimiter
+from ai_support_desk.observability.llm import LLMObserver
 from ai_support_desk.shared import Settings
 
 type Message = dict[str, Any]
@@ -32,7 +34,7 @@ type VisionContentPart = dict[str, Any]
 
 
 class LLMClient:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, observer: LLMObserver | None = None) -> None:
         self._settings = settings
         self._client = OpenAI(
             base_url=str(settings.base_url),
@@ -43,6 +45,71 @@ class LLMClient:
         self._limiter = LLMConcurrencyLimiter(
             max_concurrent_requests=settings.llm_max_concurrent_requests,
             queue_timeout_seconds=settings.llm_queue_timeout_seconds,
+        )
+        self._observer = observer
+
+    def _run_observed(
+        self,
+        operation: str,
+        call: Callable[[], LLMResult],
+    ) -> LLMResult:
+        started_at = monotonic()
+
+        try:
+            with self._limiter.slot():
+                result = call()
+        except openai.APIError as error:
+            converted_error = self._convert_error(error)
+            self._record_failure(
+                operation,
+                type(converted_error).__name__,
+                started_at,
+            )
+            raise converted_error from error
+        except Exception as error:
+            self._record_failure(
+                operation,
+                type(error).__name__,
+                started_at,
+            )
+            raise
+
+        self._record_success(operation, result, started_at)
+        return result
+
+    def _record_success(
+        self,
+        operation: str,
+        result: LLMResult | LLMStreamCompleted,
+        started_at: float,
+    ) -> None:
+        if self._observer is None:
+            return
+
+        self._observer.record_success(
+            operation=operation,
+            model=result.model,
+            finish_reason=result.finish_reason,
+            prompt_tokens=result.prompt_tokens,
+            completion_tokens=result.completion_tokens,
+            total_tokens=result.total_tokens,
+            response_id=result.response_id,
+            duration_seconds=monotonic() - started_at,
+        )
+
+    def _record_failure(
+        self,
+        operation: str,
+        error_type: str,
+        started_at: float,
+    ) -> None:
+        if self._observer is None:
+            return
+
+        self._observer.record_failure(
+            operation=operation,
+            error_type=error_type,
+            duration_seconds=monotonic() - started_at,
         )
 
     def _generate_once(self, messages: list[Message]) -> LLMResult:
@@ -90,14 +157,14 @@ class LLMClient:
         schema_name: str,
         schema: JsonSchema,
     ) -> LLMResult:
-        try:
-            return self._generate_structured_once(
+        return self._run_observed(
+            "generate_structured",
+            lambda: self._generate_structured_once(
                 messages=messages,
                 schema_name=schema_name,
                 schema=schema,
-            )
-        except openai.APIError as error:
-            raise self._convert_error(error) from error
+            ),
+        )
 
     def _generate_structured_once(
         self,
@@ -127,14 +194,14 @@ class LLMClient:
         tools: list[ToolDefinition],
         tool_choice: Literal["auto", "none"] = "auto",
     ) -> LLMResult:
-        try:
-            return self._generate_with_tools_once(
+        return self._run_observed(
+            "generate_with_tools",
+            lambda: self._generate_with_tools_once(
                 messages=messages,
                 tools=tools,
                 tool_choice=tool_choice,
-            )
-        except openai.APIError as error:
-            raise self._convert_error(error) from error
+            ),
+        )
 
     def _generate_with_tools_once(
         self,
@@ -154,11 +221,10 @@ class LLMClient:
         return self._to_result(response)
 
     def generate(self, messages: list[Message]) -> LLMResult:
-        with self._limiter.slot():
-            try:
-                return self._generate_once(messages)
-            except openai.APIError as error:
-                raise self._convert_error(error) from error
+        return self._run_observed(
+            "generate",
+            lambda: self._generate_once(messages),
+        )
 
     def stream(
         self,
@@ -166,15 +232,61 @@ class LLMClient:
         tools: list[ToolDefinition] | None = None,
         tool_choice: Literal["auto", "none"] = "auto",
     ) -> Generator[LLMStreamEvent]:
-        with self._limiter.slot():
-            try:
-                yield from self._stream_once(
+        started_at = monotonic()
+        completed: LLMStreamCompleted | None = None
+
+        try:
+            with self._limiter.slot():
+                for event in self._stream_once(
                     messages=messages,
                     tools=tools,
                     tool_choice=tool_choice,
+                ):
+                    if isinstance(event, LLMStreamCompleted):
+                        completed = event
+                    yield event
+        except openai.APIError as error:
+            converted_error = self._convert_error(error)
+            self._record_failure(
+                "stream",
+                type(converted_error).__name__,
+                started_at,
+            )
+            raise converted_error from error
+        except GeneratorExit:
+            if completed is None:
+                self._record_failure(
+                    "stream",
+                    "stream_closed",
+                    started_at,
                 )
-            except openai.APIError as error:
-                raise self._convert_error(error) from error
+            else:
+                self._record_success(
+                    "stream",
+                    completed,
+                    started_at,
+                )
+            raise
+        except Exception as error:
+            self._record_failure(
+                "stream",
+                type(error).__name__,
+                started_at,
+            )
+            raise
+        else:
+            if completed is None:
+                self._record_failure(
+                    "stream",
+                    "incomplete_stream",
+                    started_at,
+                )
+            else:
+                self._record_success(
+                    "stream",
+                    completed,
+                    started_at,
+                )
 
     def _stream_once(
         self,
@@ -344,15 +456,15 @@ class LLMClient:
         schema_name: str,
         schema: JsonSchema,
     ) -> LLMResult:
-        try:
-            return self._generate_vision_structured_once(
+        return self._run_observed(
+            "generate_vision_structured",
+            lambda: self._generate_vision_structured_once(
                 instructions=instructions,
                 content=content,
                 schema_name=schema_name,
                 schema=schema,
-            )
-        except openai.APIError as error:
-            raise self._convert_error(error) from error
+            ),
+        )
 
     def _generate_vision_structured_once(
         self,

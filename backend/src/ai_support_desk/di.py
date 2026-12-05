@@ -32,6 +32,7 @@ from ai_support_desk.files.validation import FileValidationPolicy, FileValidator
 from ai_support_desk.history import SlidingWindowHistory, TokenCounter
 from ai_support_desk.llm import LLMClient
 from ai_support_desk.llm.cost import LLMCostEstimator
+from ai_support_desk.observability.llm import LLMObserver
 from ai_support_desk.shared import Settings
 from ai_support_desk.support_request_analyzer import SupportRequestAnalyzer
 from ai_support_desk.tools import BoundedToolLoop
@@ -62,13 +63,15 @@ class ApplicationContainer:
 
 
 def build_application(settings: Settings) -> ApplicationContainer:
-    llm_client = LLMClient(settings)
-
     cost_estimator = LLMCostEstimator(
-        input_price_per_million=(settings.llm_input_price_per_million),
-        output_price_per_million=(settings.llm_output_price_per_million),
+        input_price_per_million=settings.llm_input_price_per_million,
+        output_price_per_million=settings.llm_output_price_per_million,
         currency=settings.llm_cost_currency,
     )
+
+    llm_observer = LLMObserver(cost_estimator)
+
+    llm_client = LLMClient(settings, observer=llm_observer)
 
     upload_runtime = TemporaryDirectory(prefix="ai-support-api-")
     upload_root = Path(upload_runtime.name)
