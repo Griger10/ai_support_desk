@@ -64,6 +64,18 @@ class Settings(BaseSettings):
         validation_alias="FILE_MAX_SIZE_BYTES",
     )
 
+    llm_max_concurrent_requests: int = Field(
+        default=4,
+        gt=0,
+        validation_alias="LLM_MAX_CONCURRENT_REQUESTS",
+    )
+
+    llm_queue_timeout_seconds: float = Field(
+        default=5.0,
+        gt=0.0,
+        validation_alias="LLM_QUEUE_TIMEOUT_SECONDS",
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
