@@ -48,6 +48,7 @@ class ApplicationContainer:
     document_ai_service: DocumentAIService
     upload_storage: UploadedFileStorage
     llm_client: LLMClient
+    llm_observer: LLMObserver
     cost_estimator: LLMCostEstimator
     tool_executor: ToolExecutor
     upload_runtime: TemporaryDirectory[str]
@@ -120,6 +121,7 @@ def build_application(settings: Settings) -> ApplicationContainer:
         upload_runtime=upload_runtime,
         document_ai_service=document_service,
         cost_estimator=cost_estimator,
+        llm_observer=llm_observer,
     )
 
 
