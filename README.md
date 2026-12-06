@@ -13,7 +13,7 @@
 ![OpenAI](https://img.shields.io/badge/OpenAI--compatible-LLM%20API-412991?logo=openai&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-dashboards-F46800?logo=grafana&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose%20%2B%20Swarm-2496ED?logo=docker&logoColor=white)
 ![Ruff](https://img.shields.io/badge/Ruff-lint-D7FF64?logo=ruff&logoColor=black)
 ![mypy](https://img.shields.io/badge/mypy-typecheck-2A6DB2)
 ![pytest](https://img.shields.io/badge/pytest-tests-0A9EDC?logo=pytest&logoColor=white)
@@ -78,10 +78,12 @@ ai_support_desk/
 │   ├── tests/evals/          # evals качества промптов
 │   └── Dockerfile
 ├── monitoring/
-│   ├── prometheus.yml        # scrape-конфиг
+│   ├── prometheus.yml        # scrape-конфиг (compose)
+│   ├── prometheus.swarm.yml  # scrape-конфиг (swarm, DNS SD)
 │   └── grafana/              # provisioning: datasource + дашборд
 ├── .github/workflows/        # CI: ruff + mypy
 ├── docker-compose.yml        # api + prometheus + grafana
+├── docker-compose.swarm.yml  # swarm-стек: 3 реплики api
 └── Justfile                  # команды разработки
 ```
 
@@ -114,6 +116,36 @@ uv sync
 uv run uvicorn ai_support_desk.api.entrypoint:app --reload   # API
 uv run python -m ai_support_desk                             # CLI-консоль
 ```
+
+## Запуск в Docker Swarm
+
+Для отказоустойчивого запуска есть отдельный стек `docker-compose.swarm.yml`: **3 реплики API** за routing mesh, rolling update с откатом при ошибке, лимиты ресурсов, Prometheus и Grafana на manager-ноде.
+
+```bash
+docker swarm init                        # один раз на машине
+just up-backend-swarm                    # сборка образа + docker stack deploy
+just down-backend-swarm                  # удалить стек
+```
+
+Ключевые особенности swarm-конфигурации:
+
+- **Prometheus + DNS service discovery** (`monitoring/prometheus.swarm.yml`): таргеты резолвятся через `tasks.ai-support-desk_api` — Docker DNS возвращает IP **всех реплик**, и каждая скрейпится отдельно. Статический таргет `api:8000` здесь не подходит: он ведёт на VIP routing mesh, и scrape попадал бы в случайную реплику. Новые реплики подхватываются автоматически при масштабировании
+- **Дашборд Grafana** поддерживает реплики: переменная-фильтр «Реплика», панели «Реплик онлайн», «Доступность реплик (up)» и разбивка вызовов по `instance`
+- **Rolling update**: `update_config` с `order: start-first` и `failure_action: rollback` — обновление без даунтайма, автоматический откат при неудаче
+- **Обновление кода**: `just up-backend-swarm` пересобирает образ и передеплоит стек
+
+Масштабирование:
+
+```bash
+docker service scale ai-support-desk_api=5
+```
+
+Нюансы для multi-node кластера:
+
+- Образ `ai-support-desk:local` существует только локально — для нескольких нод запушьте его в registry и обновите `image:` в стеке
+- Bind-монты `./monitoring/...` резолвятся на ноде запуска контейнера; constraint `node.role == manager` + деплой с manager-ноды закрывают этот случай, для multi-manager лучше перейти на `docker config`
+
+Перед запуском swarm-стека остановите compose-стек (`docker compose down`) — порты 8000/9090/3000 общие.
 
 ## Разработка
 
