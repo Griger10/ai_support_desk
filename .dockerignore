@@ -1,0 +1,41 @@
+# VCS
+.git/
+.gitignore
+
+# Virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+
+# Tool caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Environment / secrets
+.env
+.env.*
+
+# Tests and dev configs
+tests/
+mypy.ini
+ruff.toml
+
+# Docs
+README.md
+
+# Docker / CI
+.dockerignore
+Dockerfile
+docker-compose*.yml
+.github/
+
+# OS / editor files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
