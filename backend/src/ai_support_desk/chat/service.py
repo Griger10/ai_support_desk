@@ -24,6 +24,7 @@ from ai_support_desk.llm import Message, ToolLoopStreamCompleted, ToolLoopTextDe
 from ai_support_desk.prompts.support_chat import SUPPORT_CHAT_PROMPT
 from ai_support_desk.prompts.template import PromptTemplate
 from ai_support_desk.tools import BoundedToolLoop, ToolLoopError
+from ai_support_desk.chat.session_client import SessionClient
 import contextlib
 
 
@@ -33,15 +34,16 @@ class ChatService:
         tool_loop: BoundedToolLoop,
         history_policy: SlidingWindowHistory,
         summary_service: ConversationSummaryService,
+        session_client: SessionClient,
         prompt: PromptTemplate = SUPPORT_CHAT_PROMPT,
     ) -> None:
         self._tool_loop = tool_loop
         self._history_policy = history_policy
         self._summary_service = summary_service
-        self._sessions: dict[str, ChatSession] = {}
         self._sessions_lock = Lock()
         self._chat_instruction = prompt.render()
         self._prompt = prompt
+        self._session_client = session_client
 
     def reply(self, session_id: str, user_text: str) -> ChatReply:
         result: ChatReply | None = None
@@ -180,7 +182,7 @@ class ChatService:
         session_key = self._normalize_session_id(session_id)
 
         with self._sessions_lock:
-            session = self._sessions.get(session_key)
+            session = self._session_client.get_session(session_key)
 
         if session is None:
             return
@@ -194,17 +196,6 @@ class ChatService:
         if confirmation_id is not None:
             with contextlib.suppress(ToolLoopError):
                 self._tool_loop.cancel(confirmation_id)
-
-    def _get_or_create_session(
-        self,
-        session_id: str,
-    ) -> ChatSession:
-        with self._sessions_lock:
-            session = self._sessions.get(session_id)
-            if session is None:
-                session = ChatSession()
-                self._sessions[session_id] = session
-            return session
 
     def confirm_pending(
         self,
@@ -235,7 +226,7 @@ class ChatService:
                 [
                     {
                         "role": "user",
-                        "content": ("Подтверждаю ранее подготовленное действие."),
+                        "content": "Подтверждаю ранее подготовленное действие.",
                     },
                     {
                         "role": "assistant",
@@ -272,7 +263,7 @@ class ChatService:
                 [
                     {
                         "role": "user",
-                        "content": ("Отменяю ранее подготовленное действие."),
+                        "content": "Отменяю ранее подготовленное действие.",
                     },
                     {"role": "assistant", "content": text},
                 ]
@@ -326,7 +317,9 @@ class ChatService:
         session_id = uuid4().hex
 
         with self._sessions_lock:
-            self._sessions[session_id] = ChatSession()
+            session = ChatSession()
+            self._session_client.save_session(session_id, session)
+            self._session_client.save_changes()
 
         return session_id
 
@@ -335,7 +328,7 @@ class ChatService:
         session_id: str,
     ) -> ChatSession:
         with self._sessions_lock:
-            session = self._sessions.get(session_id)
+            session = self._session_client.get_session(session_id)
 
         if session is None:
             raise ChatSessionNotFoundError("Чат-сессия не найдена.")
@@ -373,7 +366,7 @@ class ChatService:
         session_key = self._normalize_session_id(session_id)
 
         with self._sessions_lock:
-            session = self._sessions.pop(session_key, None)
+            session = self._session_client.delete_session(session_key)
 
         if session is None:
             raise ChatSessionNotFoundError("Чат-сессия не найдена.")

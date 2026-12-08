@@ -14,7 +14,11 @@ from ai_support_desk.chat.errors import (
     ChatSessionNotFoundError,
 )
 from ai_support_desk.chat.service import ChatService
-
+from ai_support_desk.chat.session_client import (
+    SessionClient,
+    RedisSessionClient,
+    InMemorySessionClient,
+)
 
 __all__ = [
     "ChatHistoryMessage",
@@ -28,5 +32,8 @@ __all__ = [
     "ChatStreamCompleted",
     "ChatStreamEvent",
     "ChatTextDelta",
+    "InMemorySessionClient",
+    "RedisSessionClient",
+    "SessionClient",
     "ToolActionReply",
 ]

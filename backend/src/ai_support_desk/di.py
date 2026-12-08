@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ai_support_desk.chat import ChatService
+from ai_support_desk.chat import ChatService, RedisSessionClient
 from ai_support_desk.conversation import ConversationSummaryService
 from ai_support_desk.files.document_ai_service import DocumentAIService
 from ai_support_desk.files.documents.default_document_extractor import (
@@ -108,6 +108,11 @@ def build_application(settings: Settings) -> ApplicationContainer:
         tool_loop=tool_loop,
         history_policy=history_policy,
         summary_service=summary_service,
+        session_client=RedisSessionClient(
+            host=settings.redis_config.host,
+            port=settings.redis_config.port,
+            db=settings.redis_config.db,
+        ),
     )
     request_analyzer = SupportRequestAnalyzer(llm_client)
 

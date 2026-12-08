@@ -3,7 +3,7 @@ from typing import cast
 
 from fastapi.testclient import TestClient
 
-from ai_support_desk.chat import ChatService
+from ai_support_desk.chat import ChatService, InMemorySessionClient
 from ai_support_desk.conversation import ConversationSummaryService
 from ai_support_desk.history import SlidingWindowHistory, TokenCounter
 from ai_support_desk.tools import BoundedToolLoop
@@ -94,6 +94,7 @@ def test_stream_error_does_not_save_history(
             input_token_budget=6_000,
         ),
         summary_service=cast(ConversationSummaryService, cast(object, UnusedSummaryService())),
+        session_client=InMemorySessionClient(),
     )
     session_id = client.post("/chat/sessions").json()["session_id"]
 

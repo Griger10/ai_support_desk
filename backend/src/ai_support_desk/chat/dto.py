@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass, field
 from threading import Lock
 from typing import Literal
@@ -36,6 +37,19 @@ class ChatSession:
     summary: str | None = None
     pending_confirmation_id: str | None = None
     lock: Lock = field(default_factory=Lock)
+
+    def to_json(self) -> str:
+        data = {
+            "messages": self.messages,
+            "summary": self.summary,
+            "pending_confirmation_id": self.pending_confirmation_id,
+        }
+        return json.dumps(data)
+
+    @staticmethod
+    def from_json(json_data: str) -> ChatSession:
+        data = json.loads(json_data)
+        return ChatSession(**data)
 
 
 @dataclass(frozen=True, slots=True)
