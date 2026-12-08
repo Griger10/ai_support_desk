@@ -60,7 +60,10 @@ class ApplicationContainer:
             try:
                 self.llm_client.close()
             finally:
-                self.upload_runtime.cleanup()
+                try:
+                    self.chat_service.close()
+                finally:
+                    self.upload_runtime.cleanup()
 
 
 def build_application(settings: Settings) -> ApplicationContainer:
@@ -108,6 +111,7 @@ def build_application(settings: Settings) -> ApplicationContainer:
         tool_loop=tool_loop,
         history_policy=history_policy,
         summary_service=summary_service,
+        stream_timeout_seconds=settings.stream_timeout_seconds,
         session_client=RedisSessionClient(
             host=settings.redis_config.host,
             port=settings.redis_config.port,

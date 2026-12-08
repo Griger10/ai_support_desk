@@ -6,7 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
-from ai_support_desk.chat import ChatService
+from ai_support_desk.chat import ChatService, InMemorySessionClient
 from ai_support_desk.conversation import ConversationSummaryService
 from ai_support_desk.history.service import TokenCounter, SlidingWindowHistory
 from ai_support_desk.llm import LLMClient
@@ -50,6 +50,7 @@ def build_chat_service(
         history_policy=history_policy,
         summary_service=summary_service,
         prompt=prompt,
+        session_client=InMemorySessionClient(),
     )
     return chat_service, tool_executor
 

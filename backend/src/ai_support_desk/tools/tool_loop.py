@@ -1,5 +1,6 @@
 from typing import Protocol, Literal
 from collections.abc import Generator
+from time import monotonic
 
 from ai_support_desk.llm import (
     LLMClientError,
@@ -101,6 +102,8 @@ class BoundedToolLoop:
     def stream(
         self,
         messages: list[Message],
+        *,
+        deadline: float | None = None,
     ) -> Generator[ToolLoopStreamEvent]:
         conversation = list(messages)
         llm_results: list[LLMResult] = []
@@ -108,6 +111,7 @@ class BoundedToolLoop:
         audit_records: list[ToolAuditRecord] = []
 
         for step in range(1, self._max_steps + 1):
+            self._check_deadline(deadline)
             text_parts: list[str] = []
             completed: LLMStreamCompleted | None = None
 
@@ -184,6 +188,7 @@ class BoundedToolLoop:
             tool_call = result.tool_calls[0]
             conversation.append(self._build_tool_call_message(result, tool_call))
 
+            self._check_deadline(deadline)
             try:
                 execution = self._executor.execute(tool_call)
             except ToolConfirmationRequiredError as error:
@@ -217,6 +222,11 @@ class BoundedToolLoop:
             )
 
         raise ToolLoopLimitError("Цикл завершился без финального ответа.")
+
+    @staticmethod
+    def _check_deadline(deadline: float | None) -> None:
+        if deadline is not None and monotonic() >= deadline:
+            raise ToolLoopError("Истекло время выполнения цикла инструментов.")
 
     @staticmethod
     def _build_tool_call_message(result: LLMResult, tool_call: ToolCall) -> Message:

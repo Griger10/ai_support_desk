@@ -1,6 +1,5 @@
 import json
 from dataclasses import dataclass, field
-from threading import Lock
 from typing import Literal
 
 from ai_support_desk.llm import Message
@@ -36,7 +35,6 @@ class ChatSession:
     messages: list[Message] = field(default_factory=list)
     summary: str | None = None
     pending_confirmation_id: str | None = None
-    lock: Lock = field(default_factory=Lock)
 
     def to_json(self) -> str:
         data = {
@@ -47,7 +45,7 @@ class ChatSession:
         return json.dumps(data)
 
     @staticmethod
-    def from_json(json_data: str) -> ChatSession:
+    def from_json(json_data: str | bytes) -> ChatSession:
         data = json.loads(json_data)
         return ChatSession(**data)
 

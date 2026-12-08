@@ -1,8 +1,10 @@
-from collections.abc import AsyncGenerator
+import asyncio
+from collections.abc import AsyncGenerator, Generator
+from functools import partial
+from time import monotonic
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status, Response, Request
-from fastapi.concurrency import iterate_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from ai_support_desk.api.di import get_container
@@ -24,8 +26,10 @@ from ai_support_desk.chat import (
     ChatSessionConflictError,
     ChatSessionNotFoundError,
     ChatStreamCompleted,
+    ChatStreamEvent,
     ChatTextDelta,
 )
+from ai_support_desk.chat.errors import ChatStreamTimeoutError
 from ai_support_desk.di import ApplicationContainer
 
 chat_router = APIRouter(tags=["chat"])
@@ -49,6 +53,10 @@ chat_router = APIRouter(tags=["chat"])
         status.HTTP_502_BAD_GATEWAY: {
             "model": ErrorResponse,
             "description": "Ответ чата не получен.",
+        },
+        status.HTTP_504_GATEWAY_TIMEOUT: {
+            "model": ErrorResponse,
+            "description": "Истекло время ожидания ответа чата.",
         },
     },
 )
@@ -76,6 +84,12 @@ def reply_to_chat(
         raise ApiError(
             status_code=status.HTTP_409_CONFLICT,
             code="chat_session_conflict",
+            message=str(error),
+        ) from error
+    except ChatStreamTimeoutError as error:
+        raise ApiError(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            code="chat_stream_timeout",
             message=str(error),
         ) from error
     except ChatServiceError as error:
@@ -169,6 +183,10 @@ def get_chat_session(
             "model": ErrorResponse,
             "description": "Чат-сессия не найдена.",
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ErrorResponse,
+            "description": "Чат-сессия уже обрабатывается.",
+        },
     },
 )
 def clear_chat_session(
@@ -186,7 +204,12 @@ def clear_chat_session(
             code="chat_session_not_found",
             message="Чат-сессия не найдена.",
         ) from error
-
+    except ChatSessionConflictError as error:
+        raise ApiError(
+            status_code=status.HTTP_409_CONFLICT,
+            code="chat_session_conflict",
+            message=str(error),
+        ) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -197,6 +220,10 @@ def clear_chat_session(
         status.HTTP_404_NOT_FOUND: {
             "model": ErrorResponse,
             "description": "Чат-сессия не найдена.",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ErrorResponse,
+            "description": "Чат-сессия уже обрабатывается.",
         },
     },
 )
@@ -215,7 +242,12 @@ def delete_chat_session(
             code="chat_session_not_found",
             message="Чат-сессия не найдена.",
         ) from error
-
+    except ChatSessionConflictError as error:
+        raise ApiError(
+            status_code=status.HTTP_409_CONFLICT,
+            code="chat_session_conflict",
+            message=str(error),
+        ) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -389,13 +421,27 @@ async def _stream_chat_events(
     message: str,
     container: ApplicationContainer,
 ) -> AsyncGenerator[str]:
+    deadline = container.chat_service.stream_deadline()
     stream = container.chat_service.stream_reply(
         session_id=session_id,
         user_text=message,
+        deadline=deadline,
     )
+    loop = asyncio.get_running_loop()
+    read: asyncio.Future[ChatStreamEvent | None] | None = None
 
     try:
-        async for event in iterate_in_threadpool(stream):
+        while True:
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise ChatStreamTimeoutError()
+            read = loop.run_in_executor(None, next, stream, None)
+            completed, _ = await asyncio.wait((read,), timeout=remaining)
+            if not completed:
+                raise ChatStreamTimeoutError()
+            event = read.result()
+            if event is None:
+                break
             if await request.is_disconnected():
                 break
             if isinstance(event, ChatTextDelta):
@@ -430,6 +476,7 @@ async def _stream_chat_events(
                         has_summary=result.has_summary,
                     ),
                 )
+                break
 
     except ChatSessionNotFoundError:
         yield _stream_error(
@@ -443,6 +490,12 @@ async def _stream_chat_events(
             code="chat_session_conflict",
             message=str(error),
         )
+    except ChatStreamTimeoutError as error:
+        yield _stream_error(
+            request=request,
+            code="chat_stream_timeout",
+            message=str(error),
+        )
     except ChatServiceError:
         yield _stream_error(
             request=request,
@@ -450,7 +503,19 @@ async def _stream_chat_events(
             message="Не удалось завершить потоковый ответ.",
         )
     finally:
-        stream.close()
+        if read is not None:
+            read.add_done_callback(partial(_close_chat_stream, stream))
+        else:
+            loop.run_in_executor(None, stream.close)
+
+
+def _close_chat_stream(
+    stream: Generator[ChatStreamEvent],
+    read: asyncio.Future[ChatStreamEvent | None],
+) -> None:
+    if not read.cancelled():
+        read.exception()
+    read.get_loop().run_in_executor(None, stream.close)
 
 
 def _stream_error(
