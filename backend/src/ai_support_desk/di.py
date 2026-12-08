@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -54,16 +55,11 @@ class ApplicationContainer:
     upload_runtime: TemporaryDirectory[str]
 
     def close(self) -> None:
-        try:
-            self.tool_executor.close()
-        finally:
-            try:
-                self.llm_client.close()
-            finally:
-                try:
-                    self.chat_service.close()
-                finally:
-                    self.upload_runtime.cleanup()
+        with ExitStack() as cleanup:
+            cleanup.callback(self.upload_runtime.cleanup)
+            cleanup.callback(self.chat_service.close)
+            cleanup.callback(self.llm_client.close)
+            cleanup.callback(self.tool_executor.close)
 
 
 def build_application(settings: Settings) -> ApplicationContainer:
@@ -107,16 +103,18 @@ def build_application(settings: Settings) -> ApplicationContainer:
         max_size_bytes=settings.file_max_size_bytes,
     )
 
+    session_client = RedisSessionClient(
+        host=settings.redis_config.host,
+        port=settings.redis_config.port,
+        db=settings.redis_config.db,
+    )
+
     chat_service = ChatService(
         tool_loop=tool_loop,
         history_policy=history_policy,
         summary_service=summary_service,
         stream_timeout_seconds=settings.stream_timeout_seconds,
-        session_client=RedisSessionClient(
-            host=settings.redis_config.host,
-            port=settings.redis_config.port,
-            db=settings.redis_config.db,
-        ),
+        session_client=session_client,
     )
     request_analyzer = SupportRequestAnalyzer(llm_client)
 
