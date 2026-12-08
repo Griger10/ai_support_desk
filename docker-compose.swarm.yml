@@ -75,6 +75,21 @@ services:
       restart_policy:
         condition: any
 
+  redis:
+    image: redis:8
+    networks:
+      - internal
+    command: redis-server
+    volumes:
+      - redis_data:/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: any
+
 volumes:
   prometheus_data:
     external: true
@@ -82,6 +97,9 @@ volumes:
   grafana_data:
     external: true
     name: monitoring_grafana_data
+  redis_data:
+    external: true
+    name: redis_data
 
 networks:
   internal:

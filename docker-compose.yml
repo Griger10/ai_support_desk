@@ -17,6 +17,9 @@ services:
       timeout: 3s
       retries: 5
       start_period: 10s
+    depends_on:
+      redis:
+        condition: service_healthy
 
   prometheus:
     image: prom/prometheus:latest
@@ -42,10 +45,22 @@ services:
     depends_on:
       - prometheus
 
+  redis:
+    image: redis:8
+    container_name: ai-support-redis
+    command: redis-server
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "--raw", "incr", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
 volumes:
   prometheus_data:
-    external: true
     name: monitoring_prometheus_data
   grafana_data:
-    external: true
     name: monitoring_grafana_data
+  redis_data:
+    name: redis_data
