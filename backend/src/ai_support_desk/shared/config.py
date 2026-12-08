@@ -5,6 +5,14 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+class RedisConfig(BaseSettings):
+    host: str
+    port: int = 6379
+    db: int = 0
+
+    model_config = SettingsConfigDict(case_sensitive=False, env_prefix="REDIS_")
+
+
 class Settings(BaseSettings):
     llm_api_key: SecretStr = Field(
         validation_alias="LLM_API_KEY",
@@ -95,6 +103,8 @@ class Settings(BaseSettings):
         max_length=3,
         validation_alias="LLM_COST_CURRENCY",
     )
+
+    redis_config: RedisConfig = Field(default_factory=RedisConfig)
 
     model_config = SettingsConfigDict(
         env_file=".env",
